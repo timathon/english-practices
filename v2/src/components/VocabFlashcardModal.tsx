@@ -5,8 +5,6 @@ import { AnimatedWordSVG } from './VocabTraceModal'
 
 interface VocabFlashcardModalProps {
     vocab: any[]
-    hiddenIndices: Set<number>
-    onToggleWordHidden: (index: number) => void
     practiceId?: string
     textbook?: string
     isCf?: boolean
@@ -15,8 +13,6 @@ interface VocabFlashcardModalProps {
 
 export function VocabFlashcardModal({
     vocab,
-    hiddenIndices,
-    onToggleWordHidden,
     practiceId,
     textbook,
     isCf,
@@ -71,10 +67,7 @@ export function VocabFlashcardModal({
         const loadedWeights = loadWeights()
         setWeights(loadedWeights)
 
-        let activeDeck = vocab.filter(item => !hiddenIndices.has(item.originalIndex))
-        if (activeDeck.length === 0) {
-            activeDeck = [...vocab]
-        }
+        const activeDeck = [...vocab]
 
         // Sort descending by weight (higher index first), maintaining stable relative order for ties
         const sortedDeck = [...activeDeck].sort((a, b) => {
@@ -236,10 +229,6 @@ export function VocabFlashcardModal({
 
     const handleKnow = () => {
         if (deck.length === 0 || isNextButtonLocked) return
-        const item = deck[currentDeckIndex]
-        if (!hiddenIndices.has(item.originalIndex)) {
-            onToggleWordHidden(item.originalIndex)
-        }
         moveToNextCard()
     }
 

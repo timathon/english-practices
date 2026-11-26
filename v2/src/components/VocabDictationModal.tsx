@@ -5,7 +5,6 @@ import { PUBLIC_URL_BASE, getAudioUrl, shuffle } from '../lib/practiceAudio'
 interface VocabDictationModalProps {
     vocab: any[]
     chunks: any[][]
-    hiddenIndices: Set<number>
     textbook?: string
     isCf?: boolean
     onClose: () => void
@@ -14,14 +13,12 @@ interface VocabDictationModalProps {
 export function VocabDictationModal({
     vocab,
     chunks,
-    hiddenIndices,
     textbook,
     isCf,
     onClose,
 }: VocabDictationModalProps) {
     // Setup state
     const [selectedChunks, setSelectedChunks] = useState<boolean[]>(() => new Array(chunks.length).fill(false))
-    const [includeLearnt, setIncludeLearnt] = useState(false)
     const [shuffleWords, setShuffleWords] = useState(true)
 
     // Dictating state
@@ -38,19 +35,16 @@ export function VocabDictationModal({
     const dictationAudioRef = useRef<HTMLAudioElement | null>(null)
 
     const getEligibleWords = useCallback(() => {
-        let list: any[] = []
+        const list: any[] = []
         chunks.forEach((chunk, idx) => {
             if (selectedChunks[idx]) {
                 chunk.forEach(wordItem => {
-                    const isHidden = hiddenIndices.has(wordItem.originalIndex)
-                    if (includeLearnt || !isHidden) {
-                        list.push(wordItem)
-                    }
+                    list.push(wordItem)
                 })
             }
         })
         return list
-    }, [chunks, selectedChunks, hiddenIndices, includeLearnt])
+    }, [chunks, selectedChunks])
 
     const playDictationWord = (wordText: string): Promise<void> => {
         return new Promise(async (resolve) => {
@@ -350,14 +344,6 @@ export function VocabDictationModal({
                         </div>
 
                         <div className="vg-modal-section settings-options">
-                            <label className="vg-dictation-checkbox-label">
-                                <input
-                                    type="checkbox"
-                                    checked={includeLearnt}
-                                    onChange={(e) => setIncludeLearnt(e.target.checked)}
-                                />
-                                <span>Include learnt/hidden words</span>
-                            </label>
                             <label className="vg-dictation-checkbox-label">
                                 <input
                                     type="checkbox"

@@ -40,8 +40,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const [vocab, setVocab] = useState<any[]>([])
     const [sortMode, setSortMode] = useState<'default' | 'alpha' | 'difficulty'>('default')
     const [hideCN, setHideCN] = useState(true)
-    const [showHiddenMode, setShowHiddenMode] = useState(false)
-    const [hiddenIndices, setHiddenIndices] = useState<Set<number>>(new Set())
     const [forceShowCN, setForceShowCN] = useState<Set<number>>(new Set())
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [playingIndex, setPlayingIndex] = useState<number | null>(null)
@@ -49,9 +47,9 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const [autoPlayingIndex, setAutoPlayingIndex] = useState<number | null>(null)
     const [selectedCardIndex, setSelectedCardIndex] = useState<number | null>(null)
     const autoPlayAbortRef = useRef<boolean>(false)
+    const autoPlaySessionRef = useRef<number>(0)
     const currentAudioRef = useRef<HTMLAudioElement | null>(null)
     const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map())
-    const [tempShowAll, setTempShowAll] = useState(true)
     const [printMode, setPrintMode] = useState<'guide' | 'c2e' | null>(null)
     const [visibleSentenceCn, setVisibleSentenceCn] = useState<Record<number, boolean>>({})
     const sentenceCnTimersRef = useRef<Record<number, any>>({})
@@ -79,7 +77,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     }, [])
 
     const shellRef = useRef<HTMLDivElement>(null)
-    const unitKey = `ep-vg-hidden-${practiceId}`
     const weightsKey = `ep-vg-weights-${practiceId || textbook || 'default'}`
 
     const loadWeights = () => {
@@ -92,8 +89,9 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
         return {}
     }
 
-    const getWordWeight = (wordText: string): number => {
-        const key = wordText.trim().toLowerCase()
+    const getWordWeight = (wordText: string, direction: 'cn2en' | 'en2cn' = 'cn2en'): number => {
+        const base = wordText.trim().toLowerCase()
+        const key = direction === 'en2cn' ? `${base}:en2cn` : base
         if (weights[key] !== undefined) return weights[key]
         return 3 // Default initial difficulty index is 3
     }
@@ -154,28 +152,13 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
             }
         })
 
-        const stored = localStorage.getItem(unitKey)
-        if (stored) {
-            try {
-                setHiddenIndices(new Set(JSON.parse(stored)))
-            } catch (e) { console.error(e) }
-        }
-
         setWeights(loadWeights())
 
         return () => {
             Object.assign(document.body.style, originalStyle)
             document.body.classList.remove('vg-active')
         }
-    }, [data, practiceId, textbook, unitKey, weightsKey, isCf])
-
-    useEffect(() => {
-        setTempShowAll(true)
-        const timer = setTimeout(() => {
-            setTempShowAll(false)
-        }, 3000)
-        return () => clearTimeout(timer)
-    }, [practiceId])
+    }, [data, practiceId, textbook, weightsKey, isCf])
 
     const toggleSort = () => {
         let nextMode: 'default' | 'alpha' | 'difficulty' = 'default'
@@ -189,33 +172,25 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                 return a.word.localeCompare(b.word)
             }
             if (nextMode === 'difficulty') {
-                const weightA = getWordWeight(a.word)
-                const weightB = getWordWeight(b.word)
-                if (weightB !== weightA) {
-                    return weightB - weightA // High difficulty to low
+                const ceA = getWordWeight(a.word, 'cn2en')
+                const ecA = getWordWeight(a.word, 'en2cn')
+                const ceB = getWordWeight(b.word, 'cn2en')
+                const ecB = getWordWeight(b.word, 'en2cn')
+                const maxA = Math.max(ceA, ecA)
+                const maxB = Math.max(ceB, ecB)
+                if (maxB !== maxA) {
+                    return maxB - maxA // Highest CE/EC difficulty first
+                }
+                const sumA = ceA + ecA
+                const sumB = ceB + ecB
+                if (sumB !== sumA) {
+                    return sumB - sumA
                 }
                 return a.word.localeCompare(b.word) // Then A-Z
             }
             return a.originalIndex - b.originalIndex
         })
         setVocab(sorted)
-    }
-
-    const toggleWordHidden = (index: number) => {
-        setHiddenIndices(prev => {
-            const next = new Set(prev)
-            if (next.has(index)) next.delete(index)
-            else next.add(index)
-            localStorage.setItem(unitKey, JSON.stringify(Array.from(next)))
-            return next
-        })
-    }
-
-    const resetHidden = () => {
-        if (window.confirm("Are you sure you want to reset all hidden words?")) {
-            setHiddenIndices(new Set())
-            localStorage.removeItem(unitKey)
-        }
     }
 
     const refreshCache = async () => {
@@ -308,23 +283,23 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
         }
 
         // Interrupt any existing playback
+        const sessionId = ++autoPlaySessionRef.current
         autoPlayAbortRef.current = true
         if (currentAudioRef.current) {
             currentAudioRef.current.pause()
+            currentAudioRef.current.currentTime = 0
             currentAudioRef.current = null
         }
 
         // Tiny delay to ensure previous async loop terminates
         await waitDelay(50)
+        if (autoPlaySessionRef.current !== sessionId) return
 
         autoPlayAbortRef.current = false
         setIsAutoPlaying(true)
 
         // Iterate through visible items in current vocab order
-        const itemsToPlay = vocab.filter(item => {
-            const isHidden = hiddenIndices.has(item.originalIndex)
-            return !isHidden || showHiddenMode || tempShowAll
-        })
+        const itemsToPlay = vocab
 
         const targetIndex = startFromIndex !== undefined ? startFromIndex : (selectedCardIndex ?? null)
         let startIndex = 0
@@ -423,8 +398,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
     const scrollToBottom = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
 
-    const shownCount = vocab.length - hiddenIndices.size
-    const c2eWords = vocab.filter(item => showHiddenMode || !hiddenIndices.has(item.originalIndex))
+    const c2eWords = vocab
 
     return (
         <div className={`vg-shell ${printMode === 'c2e' ? 'vg-print-c2e-mode' : ''}`} ref={shellRef}>
@@ -449,7 +423,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                             <div className="vg-stats-bar-wrapper">
                                 <div className="vg-stats-bar-container">
                                     <div className="vg-stats-bar">
-                                        <span>Total: <b>{vocab.length}</b> | Shown: <b>{shownCount}</b> | Hidden: <b>{hiddenIndices.size}</b></span>
+                                        <span>Total: <b>{vocab.length}</b></span>
                                         <div className="vg-stats-buttons">
                                             <button className="vg-play-cards-btn" onClick={() => setShowFlashcards(true)} title="Start Flashcards">🃏</button>
                                             <button className="vg-story-prompt-btn" onClick={() => setShowStoryPromptModal(true)} title="AI Story Prompt">🤖</button>
@@ -484,12 +458,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                 <button id="toggle-cn" onClick={() => setHideCN(!hideCN)} className="vg-control-btn">
                                     <span>{hideCN ? 'Show CN' : 'Hide CN'}</span>
                                 </button>
-                                <button id="show-hidden-toggle" onClick={() => setShowHiddenMode(!showHiddenMode)} className={`vg-control-btn ${showHiddenMode ? 'active' : ''}`}>
-                                    <span>{showHiddenMode ? 'Hide Learnt' : 'Show Hidden'}</span>
-                                </button>
-                                <button id="reset-hidden" onClick={resetHidden} className="vg-control-btn">
-                                    <span>Reset Hidden</span>
-                                </button>
                                 <button id="refresh-cache" onClick={refreshCache} className={`vg-control-btn ${isRefreshing ? 'loading' : ''}`}>
                                     <span>{isRefreshing ? 'Checking...' : 'Refresh 🔊'}</span>
                                 </button>
@@ -508,8 +476,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
 
                             <div className="vg-grid">
                                 {vocab.map((item) => {
-                                    const isHidden = hiddenIndices.has(item.originalIndex)
-                                    if (isHidden && !showHiddenMode && !tempShowAll) return null
                                     const isCurrentlyAutoPlaying = autoPlayingIndex === item.originalIndex
                                     const isSelected = selectedCardIndex === item.originalIndex
 
@@ -532,7 +498,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                 else cardRefs.current.delete(item.originalIndex)
                                             }}
                                             onClick={handleCardClick}
-                                            className={`vg-item ${isHidden ? 'is-hidden' : ''} ${isCurrentlyAutoPlaying ? 'is-auto-playing' : ''} ${isSelected && !isCurrentlyAutoPlaying ? 'is-selected' : ''}`}
+                                            className={`vg-item ${isCurrentlyAutoPlaying ? 'is-auto-playing' : ''} ${isSelected && !isCurrentlyAutoPlaying ? 'is-selected' : ''}`}
                                         >
                                             <div className="vg-item-watermark">{item.originalIndex + 1}</div>
                                             <div className="vg-word-header">
@@ -563,23 +529,27 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                     {item.unit && <span className="vg-unit">Unit {item.unit}</span>}
                                                     {item.page_number && <span className="vg-page">P{item.page_number}</span>}
                                                     {(() => {
-                                                        const difficulty = getWordWeight(item.word);
+                                                        const ceDiff = getWordWeight(item.word, 'cn2en');
+                                                        const ecDiff = getWordWeight(item.word, 'en2cn');
                                                         return (
-                                                            <span 
-                                                                className={`vg-difficulty-badge ${difficulty >= 4 ? 'hard' : difficulty <= 2 ? 'easy' : ''}`}
-                                                                title={`Difficulty Index: ${difficulty}`}
-                                                            >
-                                                                <span className="vg-difficulty-label">Diff:</span>
-                                                                <b>{difficulty}</b>
-                                                            </span>
+                                                            <div className="vg-difficulty-stack">
+                                                                <span 
+                                                                    className={`vg-difficulty-badge ${ceDiff >= 4 ? 'hard' : ceDiff <= 2 ? 'easy' : ''}`}
+                                                                    title={`CE Difficulty Index: ${ceDiff}`}
+                                                                >
+                                                                    <span className="vg-difficulty-label">CE:</span>
+                                                                    <b>{ceDiff}</b>
+                                                                </span>
+                                                                <span 
+                                                                    className={`vg-difficulty-badge ${ecDiff >= 4 ? 'hard-en2cn' : ecDiff <= 2 ? 'easy' : ''}`}
+                                                                    title={`EC Difficulty Index: ${ecDiff}`}
+                                                                >
+                                                                    <span className="vg-difficulty-label">EC:</span>
+                                                                    <b>{ecDiff}</b>
+                                                                </span>
+                                                            </div>
                                                         );
                                                     })()}
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isHidden}
-                                                        onChange={() => toggleWordHidden(item.originalIndex)}
-                                                        title="Mark as Learnt"
-                                                    />
                                                 </div>
                                             </div>
 
@@ -684,10 +654,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                     <span>{hideCN ? '㊙️' : '👁️'}</span>
                     <small>{hideCN ? 'Show CN' : 'Hide CN'}</small>
                 </button>
-                <button onClick={() => setShowHiddenMode(!showHiddenMode)} className={`vg-mobile-btn ${showHiddenMode ? 'active' : ''}`}>
-                    <span>{showHiddenMode ? '🙈' : '👁️'}</span>
-                    <small>Hidden</small>
-                </button>
                 <button onClick={refreshCache} className="vg-mobile-btn">
                     <span>🔄</span>
                     <small>Refresh</small>
@@ -699,10 +665,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                 <button onClick={handlePrintC2E} className="vg-mobile-btn" title="Print C2E">
                     <span>📝</span>
                     <small>C2E</small>
-                </button>
-                <button onClick={resetHidden} className="vg-mobile-btn danger">
-                    <span>🧹</span>
-                    <small>Reset</small>
                 </button>
             </div>
 
@@ -735,8 +697,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
             {showFlashcards && (
                 <VocabFlashcardModal
                     vocab={vocab}
-                    hiddenIndices={hiddenIndices}
-                    onToggleWordHidden={toggleWordHidden}
                     textbook={textbook}
                     practiceId={practiceId}
                     isCf={isCf}
@@ -755,7 +715,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                 <VocabDictationModal
                     vocab={vocab}
                     chunks={chunks}
-                    hiddenIndices={hiddenIndices}
                     textbook={textbook}
                     isCf={isCf}
                     onClose={() => setShowDictationModal(false)}
@@ -765,7 +724,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
             {showRecallModal && (
                 <VocabRecallModal
                     vocab={vocab}
-                    hiddenIndices={hiddenIndices}
                     formatMeaning={formatMeaning}
                     textbook={textbook}
                     practiceId={practiceId}

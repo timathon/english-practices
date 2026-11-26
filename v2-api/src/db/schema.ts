@@ -13,6 +13,7 @@ export const user = sqliteTable("user", {
   image: text("image"),
   petState: text("petState", { mode: "json" }).$type<any>(),
   mistakeState: text("mistakeState", { mode: "json" }).$type<any>(),
+  difficultyWeights: text("difficultyWeights", { mode: "json" }).$type<Record<string, Record<string, number>>>(),
   testdriveWindowStart: integer("testdriveWindowStart", { mode: "timestamp" }),
   testdriveCount: integer("testdriveCount").default(30),
   testdriveDailyLimit: integer("testdriveDailyLimit").default(5),

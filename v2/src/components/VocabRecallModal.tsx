@@ -6,13 +6,19 @@ import './VocabMasterShell.css'
 import { VocabHookSelector } from './VocabHookSelector'
 import { fetchVocabHooks } from '../lib/vocabHookService'
 import { authClient } from '../lib/auth'
+import {
+    loadLocalWeights,
+    saveLocalWeights,
+    syncWeightsFromRemote,
+    queueRemoteWeightSync,
+    flushPendingWeightSync,
+} from '../lib/difficultyWeightService'
 
 type RecallDirection = 'cn2en' | 'en2cn'
 type RecallMode = 'mixed' | RecallDirection
 
 interface VocabRecallModalProps {
     vocab: any[]
-    hiddenIndices: Set<number>
     formatMeaning?: (item: any) => string
     practiceId?: string
     textbook?: string
@@ -22,7 +28,6 @@ interface VocabRecallModalProps {
 
 export function VocabRecallModal({
     vocab,
-    hiddenIndices,
     formatMeaning,
     practiceId,
     textbook,
@@ -63,13 +68,7 @@ export function VocabRecallModal({
     const weightsKey = `ep-vg-weights-${practiceId || textbook || 'default'}`
 
     const loadWeights = useCallback((): Record<string, number> => {
-        try {
-            const raw = localStorage.getItem(weightsKey)
-            if (raw) return JSON.parse(raw)
-        } catch (e) {
-            console.error('Failed to load weights:', e)
-        }
-        return {}
+        return loadLocalWeights(weightsKey)
     }, [weightsKey])
 
     const getWeightKey = useCallback((wordText: string, direction: RecallDirection = 'cn2en'): string => {
@@ -156,10 +155,7 @@ export function VocabRecallModal({
         const loadedWeights = loadWeights()
         setWeights(loadedWeights)
 
-        let activeDeck = vocab.filter(item => !hiddenIndices.has(item.originalIndex))
-        if (activeDeck.length === 0) {
-            activeDeck = [...vocab]
-        }
+        const activeDeck = [...vocab]
         // Assign direction per card and shuffle first, then sort by weight descending so ties remain randomly distributed
         const withDirection = activeDeck.map(item => ({
             ...item,
@@ -177,10 +173,13 @@ export function VocabRecallModal({
         setIsRevealed(false)
         setTimeLeft(10)
         setIsFinished(false)
-    }, [vocab, hiddenIndices, loadWeights, recallMode, getWordWeight])
+    }, [vocab, loadWeights, recallMode, getWordWeight])
 
     useEffect(() => {
         initDeck()
+        syncWeightsFromRemote(weightsKey).then(merged => {
+            if (merged) setWeights(merged)
+        })
 
         // Pre-load and save all audio files to IndexedDB for seamless Rapid Thinking practice
         if (textbook && vocab && vocab.length > 0) {
@@ -339,11 +338,8 @@ export function VocabRecallModal({
             const newWeights = { ...weights, [wordKey]: newW }
 
             setWeights(newWeights)
-            try {
-                localStorage.setItem(weightsKey, JSON.stringify(newWeights))
-            } catch (e) {
-                console.error('Failed to save weights:', e)
-            }
+            saveLocalWeights(weightsKey, newWeights)
+            queueRemoteWeightSync(weightsKey, newWeights)
 
             setIsRateLocked(true)
             setWeightDeltaAnim(delta > 0 && currentW < 3 ? 3 - currentW : delta)
@@ -361,6 +357,7 @@ export function VocabRecallModal({
     }
 
     const handleClose = () => {
+        flushPendingWeightSync()
         forceResetHint()
         if (timerRef.current) clearInterval(timerRef.current)
         if (rateLockTimerRef.current) clearTimeout(rateLockTimerRef.current)

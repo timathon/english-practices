@@ -136,7 +136,6 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
     practice: any
     vocab: any[]
     chunks: any[][]
-    hiddenIndices: Set<number>
     isCf: boolean
   } | null>(null)
 
@@ -178,16 +177,6 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
     }
 
     const initialVocab = content.unit_vocabulary.map((v: any, i: number) => ({ ...v, originalIndex: i }))
-    const unitKey = `ep-vg-hidden-${p.id}`
-    let hidden = new Set<number>()
-    const stored = localStorage.getItem(unitKey)
-    if (stored) {
-      try {
-        hidden = new Set(JSON.parse(stored))
-      } catch (e) {
-        console.error(e)
-      }
-    }
 
     const chunks: any[][] = []
     for (let i = 0; i < initialVocab.length; i += 10) {
@@ -201,26 +190,9 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
       practice: p,
       vocab: initialVocab,
       chunks,
-      hiddenIndices: hidden,
       isCf
     })
     setLoadingVg(false)
-  }
-
-  const handleToggleWordHidden = (index: number) => {
-    if (!activeVgModal) return
-    const newHidden = new Set(activeVgModal.hiddenIndices)
-    if (newHidden.has(index)) {
-      newHidden.delete(index)
-    } else {
-      newHidden.add(index)
-    }
-    const unitKey = `ep-vg-hidden-${activeVgModal.practice.id}`
-    localStorage.setItem(unitKey, JSON.stringify(Array.from(newHidden)))
-    setActiveVgModal({
-      ...activeVgModal,
-      hiddenIndices: newHidden
-    })
   }
 
   const handleViewAttemptDetails = async (attempt: any) => {
@@ -1411,8 +1383,6 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
     {activeVgModal && activeVgModal.type === 'flashcards' && (
       <VocabFlashcardModal
         vocab={activeVgModal.vocab}
-        hiddenIndices={activeVgModal.hiddenIndices}
-        onToggleWordHidden={handleToggleWordHidden}
         textbook={activeVgModal.practice.textbook}
         practiceId={activeVgModal.practice.id}
         isCf={activeVgModal.isCf}
@@ -1431,7 +1401,6 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
       <VocabDictationModal
         vocab={activeVgModal.vocab}
         chunks={activeVgModal.chunks}
-        hiddenIndices={activeVgModal.hiddenIndices}
         textbook={activeVgModal.practice.textbook}
         isCf={activeVgModal.isCf}
         onClose={() => setActiveVgModal(null)}
@@ -1441,7 +1410,6 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
     {activeVgModal && activeVgModal.type === 'recall' && (
       <VocabRecallModal
         vocab={activeVgModal.vocab}
-        hiddenIndices={activeVgModal.hiddenIndices}
         formatMeaning={formatMeaning}
         textbook={activeVgModal.practice.textbook}
         practiceId={activeVgModal.practice.id}

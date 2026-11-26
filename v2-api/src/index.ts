@@ -152,7 +152,7 @@ app.use('/api/*', async (c, next) => {
 
       if (currentUser && c.env.V2_CACHE_KV) {
         try {
-          const { mistakeState, petState, ...safeUser } = currentUser;
+          const { mistakeState, petState, difficultyWeights, ...safeUser } = currentUser;
           await c.env.V2_CACHE_KV.put(kvKey, JSON.stringify({ currentUser: safeUser }), { expirationTtl: 300 });
         } catch (e) {
           console.warn("KV put error for session:", e);
@@ -1109,6 +1109,47 @@ app.put('/api/mistakes', async (c) => {
   }).where(eq(user.id, session.user.id));
 
   return c.json({ success: true, mistakeState: merged });
+})
+
+app.get('/api/difficulty-weights', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: "Unauthorized" }, 401);
+
+  const db = drizzle(c.env.DB);
+  const rows = await db.select({ difficultyWeights: user.difficultyWeights }).from(user).where(eq(user.id, session.user.id));
+  if (rows.length === 0) return c.json({ error: "User not found" }, 404);
+
+  return c.json(rows[0].difficultyWeights || {});
+})
+
+app.put('/api/difficulty-weights', async (c) => {
+  const session = await getSession(c);
+  if (!session) return c.json({ error: "Unauthorized" }, 401);
+  if (session.user.role === 'testdrive') return c.json({ error: "Testdrive weights are not saved to the server." }, 403);
+
+  const body = await c.req.json();
+  if (!body || typeof body.weightsKey !== 'string' || !body.weights || typeof body.weights !== 'object') {
+    return c.json({ error: "Expected { weightsKey, weights }" }, 400);
+  }
+
+  const db = drizzle(c.env.DB);
+  const rows = await db.select({ difficultyWeights: user.difficultyWeights }).from(user).where(eq(user.id, session.user.id));
+  const serverWeights: Record<string, Record<string, number>> = (rows[0]?.difficultyWeights as any) || {};
+
+  const updated = {
+    ...serverWeights,
+    [body.weightsKey]: {
+      ...(serverWeights[body.weightsKey] || {}),
+      ...body.weights,
+    },
+  };
+
+  await db.update(user).set({
+    difficultyWeights: updated,
+    updatedAt: new Date()
+  }).where(eq(user.id, session.user.id));
+
+  return c.json({ success: true, difficultyWeights: updated });
 })
 
 app.get('/api/games/schulte/leaderboard', async (c) => {
