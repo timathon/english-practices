@@ -7,6 +7,9 @@ import { VocabHookSelector } from './VocabHookSelector'
 import { fetchVocabHooks } from '../lib/vocabHookService'
 import { authClient } from '../lib/auth'
 
+type RecallDirection = 'cn2en' | 'en2cn'
+type RecallMode = 'mixed' | RecallDirection
+
 interface VocabRecallModalProps {
     vocab: any[]
     hiddenIndices: Set<number>
@@ -41,6 +44,7 @@ export function VocabRecallModal({
     const [showSentenceCn, setShowSentenceCn] = useState(false)
     const [highlightContext, setHighlightContext] = useState(false)
     const [isLoggedIn, setIsLoggedIn] = useState(false)
+    const [recallMode, setRecallMode] = useState<RecallMode>('mixed')
     const sentenceCnTimerRef = useRef<any>(null)
 
     useEffect(() => {
@@ -68,11 +72,16 @@ export function VocabRecallModal({
         return {}
     }, [weightsKey])
 
-    const getWordWeight = useCallback((wordText: string, currentWeightsMap: Record<string, number> = weights): number => {
-        const key = wordText.trim().toLowerCase()
+    const getWeightKey = useCallback((wordText: string, direction: RecallDirection = 'cn2en'): string => {
+        const base = wordText.trim().toLowerCase()
+        return direction === 'en2cn' ? `${base}:en2cn` : base
+    }, [])
+
+    const getWordWeight = useCallback((wordText: string, direction: RecallDirection = 'cn2en', currentWeightsMap: Record<string, number> = weights): number => {
+        const key = getWeightKey(wordText, direction)
         if (currentWeightsMap[key] !== undefined) return currentWeightsMap[key]
         return 3 // Default initial index is 3
-    }, [weights])
+    }, [weights, getWeightKey])
 
     const timerRef = useRef<any>(null)
     const rateLockTimerRef = useRef<any>(null)
@@ -143,7 +152,7 @@ export function VocabRecallModal({
         startHintCountdown(5)
     }, [startHintCountdown])
 
-    const initDeck = useCallback(() => {
+    const initDeck = useCallback((mode: RecallMode = recallMode) => {
         const loadedWeights = loadWeights()
         setWeights(loadedWeights)
 
@@ -151,13 +160,15 @@ export function VocabRecallModal({
         if (activeDeck.length === 0) {
             activeDeck = [...vocab]
         }
-        // Shuffle first, then sort by weight descending so ties remain randomly distributed
-        const shuffled = shuffle(activeDeck)
+        // Assign direction per card and shuffle first, then sort by weight descending so ties remain randomly distributed
+        const withDirection = activeDeck.map(item => ({
+            ...item,
+            direction: (mode === 'mixed' ? (Math.random() < 0.5 ? 'cn2en' : 'en2cn') : mode) as RecallDirection,
+        }))
+        const shuffled = shuffle(withDirection)
         shuffled.sort((a, b) => {
-            const keyA = a.word.trim().toLowerCase()
-            const keyB = b.word.trim().toLowerCase()
-            const wA = loadedWeights[keyA] !== undefined ? loadedWeights[keyA] : 3
-            const wB = loadedWeights[keyB] !== undefined ? loadedWeights[keyB] : 3
+            const wA = getWordWeight(a.word, a.direction, loadedWeights)
+            const wB = getWordWeight(b.word, b.direction, loadedWeights)
             return wB - wA
         })
 
@@ -166,7 +177,7 @@ export function VocabRecallModal({
         setIsRevealed(false)
         setTimeLeft(10)
         setIsFinished(false)
-    }, [vocab, hiddenIndices, loadWeights])
+    }, [vocab, hiddenIndices, loadWeights, recallMode, getWordWeight])
 
     useEffect(() => {
         initDeck()
@@ -321,9 +332,10 @@ export function VocabRecallModal({
         if (deck.length === 0 || isRateLocked || weightDeltaAnim !== null) return
         const currentItem = deck[currentIndex]
         if (currentItem) {
-            const currentW = getWordWeight(currentItem.word)
+            const dir: RecallDirection = currentItem.direction || 'cn2en'
+            const currentW = getWordWeight(currentItem.word, dir)
             const newW = delta > 0 && currentW < 3 ? 3 : Math.max(1, currentW + delta)
-            const wordKey = currentItem.word.trim().toLowerCase()
+            const wordKey = getWeightKey(currentItem.word, dir)
             const newWeights = { ...weights, [wordKey]: newW }
 
             setWeights(newWeights)
@@ -357,18 +369,55 @@ export function VocabRecallModal({
         onClose()
     }
 
+    const handleModeChange = (newMode: RecallMode) => {
+        if (newMode === recallMode) return
+        forceResetHint()
+        if (timerRef.current) clearInterval(timerRef.current)
+        if (weightAnimTimerRef.current) clearTimeout(weightAnimTimerRef.current)
+        if (audioRef.current) audioRef.current.pause()
+        setIsPlayingAudio(false)
+        setWeightDeltaAnim(null)
+        setRecallMode(newMode)
+        initDeck(newMode)
+    }
+
     if (deck.length === 0) return null
 
     const currentItem = deck[currentIndex]
+    const currentDirection: RecallDirection = currentItem?.direction || 'cn2en'
     const progressPercent = ((currentIndex + 1) / deck.length) * 100
     const meaningText = formatMeaning ? formatMeaning(currentItem) : (currentItem?.meaning || '')
-    const currentWeight = currentItem ? getWordWeight(currentItem.word) : 3
+    const currentWeight = currentItem ? getWordWeight(currentItem.word, currentDirection) : 3
+    const hardClass = currentWeight >= 4 ? (currentDirection === 'en2cn' ? 'hard-en2cn' : 'hard') : currentWeight <= 2 ? 'easy' : ''
 
     return (
         <div className="vg-modal-backdrop" onClick={(e) => e.stopPropagation()}>
             <div className="vg-flashcard-modal vg-recall-modal" onClick={(e) => e.stopPropagation()}>
                 <div className="vg-card-header">
                     <span className="vg-card-header-title">💡 Rapid Thinking Practice</span>
+                    <div className="vg-recall-mode-toggle" role="group" aria-label="Practice direction">
+                        <button
+                            type="button"
+                            className={`vg-recall-mode-btn ${recallMode === 'mixed' ? 'active' : ''}`}
+                            onClick={() => handleModeChange('mixed')}
+                        >
+                            Mixed
+                        </button>
+                        <button
+                            type="button"
+                            className={`vg-recall-mode-btn ${recallMode === 'cn2en' ? 'active' : ''}`}
+                            onClick={() => handleModeChange('cn2en')}
+                        >
+                            CE
+                        </button>
+                        <button
+                            type="button"
+                            className={`vg-recall-mode-btn ${recallMode === 'en2cn' ? 'active' : ''}`}
+                            onClick={() => handleModeChange('en2cn')}
+                        >
+                            EC
+                        </button>
+                    </div>
                     <button className="vg-modal-close-btn" onClick={handleClose}>&times;</button>
                 </div>
 
@@ -380,8 +429,8 @@ export function VocabRecallModal({
                     <div className="vg-card-index-bar">
                         <span className="vg-card-index">Word {currentIndex + 1} of {deck.length}</span>
                         <span 
-                            key={`${currentItem ? currentItem.word : currentIndex}-${weightDeltaAnim ?? 'none'}`} 
-                            className={`vg-card-weight-badge ${currentWeight >= 4 ? 'hard' : currentWeight <= 2 ? 'easy' : ''} ${weightDeltaAnim !== null ? (weightDeltaAnim < 0 ? 'anim-easy' : 'anim-hard') : ''}`}
+                            key={`${currentItem ? currentItem.word : currentIndex}-${currentDirection}-${weightDeltaAnim ?? 'none'}`} 
+                            className={`vg-card-weight-badge ${hardClass} ${weightDeltaAnim !== null ? (weightDeltaAnim < 0 ? 'anim-easy' : 'anim-hard') : ''}`}
                         >
                             Difficulty Index: <b>{currentWeight}</b>
                             {weightDeltaAnim !== null && (
@@ -404,9 +453,13 @@ export function VocabRecallModal({
                 ) : (
                     <div className="vg-recall-content-container">
                         <div className="vg-recall-box">
-                            {/* Question prompt (Chinese) */}
+                            {/* Question prompt */}
                             <div className="vg-recall-prompt-section">
-                                <div className="vg-recall-meaning">{meaningText}</div>
+                                {currentDirection === 'cn2en' ? (
+                                    <div className="vg-recall-meaning">{meaningText}</div>
+                                ) : (
+                                    <div className="vg-recall-word-title">{currentItem.word}</div>
+                                )}
                             </div>
 
                             {/* Countdown status */}
@@ -418,7 +471,11 @@ export function VocabRecallModal({
                             ) : (
                                 <div className="vg-recall-answer-section">
                                     <div className="vg-recall-word-row">
-                                        <div className="vg-recall-word-title">{currentItem.word}</div>
+                                        {currentDirection === 'cn2en' ? (
+                                            <div className="vg-recall-word-title">{currentItem.word}</div>
+                                        ) : (
+                                            <div className="vg-recall-meaning">{meaningText}</div>
+                                        )}
                                         <button 
                                             className={`vg-word-play-btn ${isPlayingAudio ? 'playing' : ''}`}
                                             onClick={() => playWordAudio(currentItem.word)}
@@ -498,7 +555,7 @@ export function VocabRecallModal({
                 <div className={`vg-modal-footer ${isFinished ? 'vertical' : ''}`}>
                     {isFinished ? (
                         <>
-                            <button className="vg-btn-primary" onClick={initDeck}>Practice Again</button>
+                            <button className="vg-btn-primary" onClick={() => initDeck()}>Practice Again</button>
                             <button className="vg-btn-secondary" onClick={handleClose}>Exit</button>
                         </>
                     ) : (
