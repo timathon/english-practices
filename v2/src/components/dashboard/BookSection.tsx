@@ -901,6 +901,7 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                       const isPD = p.type.toLowerCase().includes('passage-decoder');
                       const isAD = p.type.toLowerCase().includes('audio-detective');
                       const isTN = p.type.toLowerCase().includes('text-navigator');
+                      const isWM = p.type.toLowerCase().includes('writing-map');
                       const isCloze = p.type.toLowerCase().includes('cloze');
 
                       if ((isVM || isSA || isGW || isGG || isPN || isYB) && p.content?.challenges) {
@@ -1107,7 +1108,7 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                                 </button>
                               </div>
                             )}
-                            {isTN && (
+                            {(isTN || isWM) && (
                               <button
                                 className="tn-recall-btn no-shake"
                                 onClick={(e) => {

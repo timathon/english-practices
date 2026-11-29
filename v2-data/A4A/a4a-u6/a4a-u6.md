@@ -59,24 +59,24 @@ The wheels on the bus go round and round...
 [*VISUAL: Lingling talking with the boy outdoors.*]  
 **Boy:** Where does she go?  
 **Girl:** I don't know!  
-**Boy:** Let's find out tomorrow.  
+**Robot:** Let's find out tomorrow.  
 
 **Panel 3:**  
 [*VISUAL: Susu walking straight toward the museum.*]  
-Susu goes straight on to the museum. She turns left there.  
+**Robot:** Susu goes straight on to the museum. She turns left there.  
 
 **Panel 4:**  
 [*VISUAL: Susu reaching a hospital building.*]  
-At the hospital, she turns right.  
+**Robot:** At the hospital, she turns right.  
 
 **Panel 5:**  
 [*VISUAL: Susu sitting outside a cozy cottage front door.*]  
-Then Susu stops. Let's go there!  
+**Robot:** Then Susu stops. Let's go there!  
 
 **Panel 6:**  
 [*VISUAL: An elderly woman opening the door, smiling and holding Susu, greeting the children.*]  
-**Children:** Susu, here you are!  
-**Boy:** Go straight on to the museum. Then turn left. Turn right at the hospital.  
+**Robot:** Go straight on to the museum. Then turn left. Turn right at the hospital.  
+**Girl:** Susu, here you are!  
 **Woman:** Your cat visits me every day. She's my good friend!  
 
 ---
@@ -129,23 +129,24 @@ What is Yanyan's birthday wish?
 
 **Panel 2:**  
 [*VISUAL: Yanyan blowing out candles on a birthday cake with her mother.*]  
-② **Mum:** Remember, go straight on, walk 50 steps...  
-**Yanyan:** Mum, I'm 11 now. I want to go to school on my own!  
+② **Yanyan:** Mum, I'm 11 now. I want to go to school on my own!  
 
 **Panel 3:**  
 [*VISUAL: Yanyan stepping out of the front door holding her cane.*]  
-③ **Yanyan:** 48, 49, 50! Mum, let me go to school on my own today.  
+③ **Mum:** Remember, go straight on, walk 50 steps...  
+**Yanyan:** ... 48, 49, 50!  
+**Mum:** Great! Cross the road. Turn left. The school is on your right.  
+**Yanyan:** Mum, let me go to school on my own today.  
 
 **Panel 4:**  
 [*VISUAL: Mum watching Yanyan encouragingly.*]  
 ④ **Mum:** Are you sure?  
-**Yanyan:** Yes, I can do it.  
-**Mum:** Great! Cross the road. Turn left. The school is on your right.  
+**Yanyan:** Yes. I can do it.  
 
 **Panel 5:**  
 [*VISUAL: Yanyan walking carefully along the sidewalk, counting steps; Mum watches from behind.*]  
-⑤ **Yanyan:** One, two, three...  
-**Mum:** Be careful, my girl!  
+⑤ **Mum (thinking):** Be careful, my girl!  
+**Yanyan (talking to herself):** One, two, three...  
 
 ### --- PRINTED PAGE 67 ---
 

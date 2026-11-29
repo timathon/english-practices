@@ -128,6 +128,12 @@ export function TnRecallModal({ isOpen, title, sentences, sections, book, isCf, 
   const isDone = showSummary || (selectedSentences !== null && !current)
 
   useEffect(() => {
+    if (isOpen && revealed && current && !isDone && !showIgnored) {
+      speakEnglish(current.text)
+    }
+  }, [revealed])
+
+  useEffect(() => {
     if (!isOpen || showIgnored || isDone || !current) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
