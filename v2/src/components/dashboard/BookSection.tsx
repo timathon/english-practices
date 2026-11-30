@@ -228,6 +228,47 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
     }
   }
 
+  const [recallMapTitles, setRecallMapTitles] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    const recallPractices = Object.values(units)
+      .flat()
+      .filter((p: any) => (p.type || '').toLowerCase().includes('recall') && !recallMapTitles[p.id]);
+    if (recallPractices.length === 0) return;
+
+    (async () => {
+      const updates: Record<string, string> = {};
+      await Promise.all(recallPractices.map(async (p: any) => {
+        try {
+          let json = await practiceCache.get(p.id);
+          if (!json) {
+            const res = await fetch(`${API_URL}/api/practices/${p.id}`, { credentials: 'include' });
+            if (!res.ok) return;
+            json = await res.json();
+            if (json && json.content) await practiceCache.set(p.id, json);
+          }
+          let content = json?.content;
+          if (json?.isEncrypted && typeof content === 'string') {
+            content = decryptContent(content, OBSCURE_KEY);
+          }
+          const rootText = content?.tree?.text || content?.root?.text || content?.text || content?.title;
+          if (rootText && typeof rootText === 'string') {
+            updates[p.id] = rootText;
+          }
+        } catch {
+          // ignore
+        }
+      }));
+      if (!cancelled && Object.keys(updates).length > 0) {
+        setRecallMapTitles(prev => ({ ...prev, ...updates }));
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [isOpen, units]);
+
   useEffect(() => {
     if (initiallyOpen) {
       setIsOpen(true);
@@ -1049,6 +1090,11 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                                 showChinese={showChinese} 
                               />
                             </span>
+                            {p.type.toLowerCase().includes('recall') && recallMapTitles[p.id] && (
+                              <span style={{ marginLeft: 'auto', fontSize: '0.85em', color: 'var(--text-secondary)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '55%' }}>
+                                {recallMapTitles[p.id]}
+                              </span>
+                            )}
                             {isVG && (
                               <div 
                                 className="vg-stats-buttons"

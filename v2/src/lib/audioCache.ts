@@ -8,6 +8,23 @@ class AudioCache {
     name = 'ep-audio-cache'
     version = 1
     instance: IDBDatabase | null = null
+    private activePreloads = 0
+    private preloadQueue: Array<() => void> = []
+    private readonly maxConcurrent = 6
+
+    private async withConcurrencyLimit<T>(fn: () => Promise<T>): Promise<T> {
+        if (this.activePreloads >= this.maxConcurrent) {
+            await new Promise<void>(resolve => this.preloadQueue.push(resolve))
+        }
+        this.activePreloads++
+        try {
+            return await fn()
+        } finally {
+            this.activePreloads--
+            const next = this.preloadQueue.shift()
+            if (next) next()
+        }
+    }
 
     open(): Promise<IDBDatabase> {
         return new Promise((resolve, reject) => {
@@ -89,7 +106,7 @@ class AudioCache {
         
         if (!cached) {
             try {
-                await this.cacheAudio(url, false);
+                await this.withConcurrencyLimit(() => this.cacheAudio(url, false));
             } catch (e) {
                 console.error(`Failed to preload audio for ${url}`, e);
             }
@@ -99,15 +116,17 @@ class AudioCache {
         const currentVersion = cached?.meta?.lastModified || 0;
 
         try {
-            const headUrl = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
-            const response = await fetch(headUrl, { method: 'HEAD' });
-            const lastModifiedStr = response.headers.get('Last-Modified');
-            if (lastModifiedStr) {
-                const lastModified = new Date(lastModifiedStr).getTime();
-                if (lastModified > currentVersion) {
-                    await this.cacheAudio(url, true);
+            await this.withConcurrencyLimit(async () => {
+                const headUrl = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+                const response = await fetch(headUrl, { method: 'HEAD' });
+                const lastModifiedStr = response.headers.get('Last-Modified');
+                if (lastModifiedStr) {
+                    const lastModified = new Date(lastModifiedStr).getTime();
+                    if (lastModified > currentVersion) {
+                        await this.cacheAudio(url, true);
+                    }
                 }
-            }
+            });
         } catch (e) {
             // Quietly ignore or warn about HEAD request failures since we already have a cached version
             console.warn(`Failed to check updates (HEAD) for ${url}, using cached version:`, e);
