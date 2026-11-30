@@ -441,7 +441,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                             onClick={() => startAutoPlay()}
                                             title={isAutoPlaying ? 'Stop Auto Play' : 'Play all words (Word x2, Sentence x1)'}
                                         >
-                                            {isAutoPlaying ? '⏹️ Stop Playback' : '▶️ Play All Words'}
+                                            {isAutoPlaying ? '⏹️ Stop Playback' : '▶️ Play All'}
                                         </button>
                                     </div>
                                 </div>
