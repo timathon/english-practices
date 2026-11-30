@@ -108,7 +108,7 @@ function main() {
         process.exit(1);
     }
 
-    const PORT = 3013;
+    let PORT = 3013;
     const server = http.createServer(async (req, res) => {
         // CORS
         res.setHeader('Access-Control-Allow-Origin', '*');
@@ -270,6 +270,16 @@ function main() {
         } else {
             res.writeHead(404);
             res.end();
+        }
+    });
+
+    server.on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+            console.log(`⚠️ Port ${PORT} is in use, trying ${PORT + 1}...`);
+            PORT += 1;
+            server.listen(PORT);
+        } else {
+            throw err;
         }
     });
 
