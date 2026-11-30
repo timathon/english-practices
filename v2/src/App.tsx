@@ -415,7 +415,7 @@ function Navigation({ session, showChinese, onCycleComplete }: { session: any; s
             }}
             style={{ textAlign: 'center', padding: '8px 14px 4px 14px', fontSize: '0.75rem', color: '#444', fontFamily: 'inherit', cursor: 'pointer' }}
           >
-            v261129-2144
+            v261130-0939
           </div>
         </div>
       )}

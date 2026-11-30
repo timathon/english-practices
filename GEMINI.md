@@ -998,6 +998,9 @@ module.exports = {
     - `verb_be`: Fill-in-the-blank practice testing `am`, `is`, `are`, `be` / `was`, `were`. Icon `"🛡️"`. Audio is played automatically upon check.
     - `yes_no_question`: Converting textbook statement sentences into Yes/No general questions (testing auxiliaries `Can`, `Do`, `Does`, `Is`, `Are` and person shifts, e.g. `I` $\to$ `you`). Icon `"❓"`. In `GrammarGuardShell`, after user clicks check, show the full authentic source sentence (often multiple sentences) and Chinese translation from Text Navigator (`tn_id`), without auto-playing audio or showing the speaker button.
     - `wh_questions`: Special question (特殊疑问句) practice asking students to choose the right Wh-question (`Where`, `How`, `How many`, `How far`, `What`, `What animal`, `Which color`, `Who`, `When`, etc.) for an underlined part of a textbook sentence. Icon `"❓"`.
+    - `correct_verb_form`: Fill-in-the-blank practice asking the user to choose the correct verb form from a list of choices, based on grammar points in `v2-data/A10/a10-yp/a10-yp-grammar-index.json`, using authentic sentences from the current unit of the textbook. Icon `"📝"`.
+    - `preposition`: Fill-in-the-blank practice asking the user to choose the correct preposition from a list of choices, based on grammar points in `v2-data/A10/a10-yp/a10-yp-grammar-index.json`, using authentic sentences from the current unit of the textbook. Icon `"📍"`.
+    - `subordinate_clauses`: For **A7A onwards**. Practice asking students to identify and choose the right clause type from the options, with the target subordinate clause underlined or enclosed in `【...】` in the question body, using authentic sentences from the current unit of the textbook. Icon `"🔗"`.
 - **Top-Level Metadata:**
   - `level`: e.g. `"Grade 4 Semester 1 - Unit 1"`.
   - `title`: Always `"Grammar Guard"`.
@@ -1005,13 +1008,13 @@ module.exports = {
   - `primaryColor` (optional): Hex color string (default `'#0284c7'`).
   - `primaryColorDark` (optional): Darker hex color string (default `'#0369a1'`).
 - **Challenge Volume & Structure:**
-  - **Up to 2 Challenges per Category** per unit (**10 questions** per challenge).
+  - **Up to 2 Challenges per Category** per unit (**10 questions** per challenge), except `correct_verb_form`, `preposition`, and `subordinate_clauses` which each have **max 1 challenge per unit**.
   - A unit file can include multiple categories (e.g. `c1` & `c2` for `verb_be`, `c3` & `c4` for `yes_no_question`).
   - Each challenge must have:
     - `id`: Unique challenge ID (`"c1"`, `"c2"`, `"c3"`, `"c4"`).
     - `title`: E.g., `"Verb Be: Basics 1"`, `"Yes/No Questions: Basics 1"`.
-    - `category`: `"verb_be"`, `"yes_no_question"`, or `"wh_questions"`.
-    - `icon`: Relevant emoji icon (`"🛡️"` for `verb_be`, `"❓"` for `yes_no_question` and `wh_questions`).
+    - `category`: `"verb_be"`, `"yes_no_question"`, `"wh_questions"`, `"correct_verb_form"`, `"preposition"`, or `"subordinate_clauses"`.
+    - `icon`: Relevant emoji icon (`"🛡️"` for `verb_be`, `"❓"` for `yes_no_question` and `wh_questions`, `"📝"` for `correct_verb_form`, `"📍"` for `preposition`, `"🔗"` for `subordinate_clauses`).
     - `questions`: Array of 10 question objects.
 - **Question Schema & Textbook Linkage:**
   - `id`: Unique alphanumeric ID across the entire file (e.g., `"gga4au1q01"` to `"gga4au1q40"`). **CRITICAL:** Every question MUST have a strictly unique ID to prevent React duplicate key errors.
@@ -1024,6 +1027,12 @@ module.exports = {
         `"将陈述句转换为一般疑问句（注意人称变换）：\n[Statement sentence]"`
     - For `wh_questions`:
       - Standard prompt: `"就划线部分提问：\n[Statement sentence with target part wrapped in 【...】]"`. (e.g. `"就划线部分提问：\nWe can go 【to different places】."`)
+    - For `correct_verb_form`:
+      - Authentic sentence from the current unit with the target verb replaced by `"______"`.
+    - For `preposition`:
+      - Authentic sentence from the current unit with the target preposition replaced by `"______"`.
+    - For `subordinate_clauses`:
+      - `"请判断划线/括号部分的从句类型：\n[Sentence with target subordinate clause underlined or enclosed in 【...】]"` (options are clause types such as Noun Clause / Relative Clause / Adverbial Clause of Time / Adverbial Clause of Condition, etc.).
   - **Sentence Selection Quality for `yes_no_question`:**
     - Choose authentic statement sentences that transform into **natural, idiomatic English questions**.
     - **Avoid statements that produce awkward or unnatural questions:** For example, avoid statements with negative adverbs like *"It never snows!"* where mechanical inversion yields unnatural English like *"Does it never snow?"*. Choose alternative declarative statements from the unit (e.g. affirmative statements with clear auxiliaries, be-verbs, or action verbs).

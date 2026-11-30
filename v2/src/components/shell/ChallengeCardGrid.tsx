@@ -1,6 +1,7 @@
 import React from 'react'
 import './ChallengeCardGrid.css'
 import { useSession } from '../../lib/auth'
+import { ScrollDownHint } from '../dashboard/ScrollDownHint'
 
 interface ChallengeCardGridProps {
     challenges: any[]
@@ -34,6 +35,7 @@ export const ChallengeCardGrid: React.FC<ChallengeCardGridProps> = ({
     const { data: session } = useSession()
     const isAdmin = (session?.user as any)?.role === 'admin' || session?.user?.email === 'admin@vibequizzing.com'
     return (
+        <>
         <div className="shell-challenge-grid">
             {challenges.map((c: any) => {
                 const rem = getRemainingTrials(c.id);
@@ -146,5 +148,7 @@ export const ChallengeCardGrid: React.FC<ChallengeCardGridProps> = ({
                 );
             })}
         </div>
+        <ScrollDownHint />
+        </>
     );
 };
