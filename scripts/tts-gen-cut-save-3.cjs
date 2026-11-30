@@ -130,7 +130,7 @@ def get_tts():
     prompt_2_5 = """${combinedText_2_5.replace(/"/g, '\\"')}"""
     
     last_exception = None
-    models = ${options.use31 ? '["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]' : '["gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview"]'}
+    models = ${options.use31 ? '["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"]' : '["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]'}
     for model_name in models:
         max_retries = 5
         for attempt in range(max_retries):
@@ -228,7 +228,7 @@ except Exception as e:
                 }
                 if (pyOutput.includes("MARK_QUOTA_EXHAUSTED")) quotaExhausted = true;
                 if (pyOutput.includes("SWITCHING_TO_2_5")) {
-                    console.log("\x1b[36m%s\x1b[1m%s\x1b[22m\x1b[0m", "ℹ️ Gemini 3.1 Flash TTS quota exhausted. Switched to ", "Gemini 2.5 Flash TTS");
+                    console.log("\x1b[36m%s\x1b[1m%s\x1b[22m\x1b[0m", "ℹ️ Gemini 2.5 Flash TTS quota exhausted. Switched to ", "Gemini 3.8 Flash Lite TTS");
                 }
 
                 if (tasks.length === 1) {
@@ -314,55 +314,22 @@ except Exception as e:
                         console.log(`[Batch: ${batchId}] Detected ${candidateSilences.length} pauses. Assuming WARMUP sentence was skipped by the TTS model.`);
                     } else if (candidateSilences.length < tasks.length - 1) {
                         console.warn(`⚠️ Insufficient pauses detected (${candidateSilences.length}/${tasks.length - 1} minimum required with duration threshold ${detectionDuration}s).`);
-                        
-                        let choice = 'r';
-                        try {
-                            const readline = require('readline');
-                            const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-                            const question = (q) => new Promise(res => rl.question(q, res));
-                            const ans = await question(`\nWould you like to (r)etry API call, (s)try shorter pause time (0.4s), or (m)ove on to next and manually cut in HTML report? [r/s/m]: `);
-                            rl.close();
-                            choice = ans.trim().toLowerCase();
-                        } catch (e) {
-                            console.warn("Non-interactive terminal, defaulting to retry.");
-                        }
 
-                        if (choice === 's') {
-                            console.log("Retrying pause detection on the current audio with shorter duration (0.4s)...");
+                        if (candidateSilences.length > tasks.length / 2 && detectionDuration > 0.4) {
+                            console.log("More than half of pauses detected; retrying pause detection on current audio with shorter duration (0.4s)...");
                             detectionDuration = 0.4;
                             skipTtsCall = true;
                             continue;
                         }
+
+                        console.log("Retrying TTS API call...");
                         detectionDuration = 0.8; // reset for API retry
-                        if (choice === 'm') {
-                            console.log("Moving on. Distributing segments evenly for manual cutting...");
-                            let duration = 30;
-                            try {
-                                duration = parseFloat(execSync(`ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${combinedWav}"`).toString().trim());
-                            } catch (e) {
-                                console.warn("Failed to get duration via ffprobe, defaulting to 30s");
-                            }
-                            const step = duration / tasks.length;
-                            if (warmupSkipped) {
-                                for (let idx = 0; idx < tasks.length; idx++) {
-                                    const t = (idx + 1) * step;
-                                    silences.push({ start: t - 0.05, end: t + 0.05 });
-                                }
-                            } else {
-                                silences.push({ start: 0.5 * step - 0.05, end: 0.5 * step + 0.05 });
-                                for (let idx = 0; idx < tasks.length; idx++) {
-                                    const t = (idx + 1) * step;
-                                    silences.push({ start: t - 0.05, end: t + 0.05 });
-                                }
-                            }
-                        } else {
-                            timeoutsCount++;
-                            if (timeoutsCount >= MAX_TIMEOUTS) {
-                                console.error("❌ CRITICAL: Failed to get enough pauses after 3 attempts. Terminating.");
-                                process.exit(1);
-                            }
-                            continue;
+                        timeoutsCount++;
+                        if (timeoutsCount >= MAX_TIMEOUTS) {
+                            console.error("❌ CRITICAL: Failed to get enough pauses after 3 attempts. Terminating.");
+                            process.exit(1);
                         }
+                        continue;
                     } else if (candidateSilences.length > tasks.length) {
                         expectedPauses = tasks.length + 1; // It might have a trailing pause
                     }

@@ -11,7 +11,7 @@
  *   --xl           (Default) Increase word count limit to 300 words per batch using GOOGLE_API_KEY_FREE.
  *   --resume       Resume from the last saved tts-job-*.json job state file.
  *   --3.1, --flash-tts
- *                  Force priority of gemini-3.1-flash-tts-preview model over gemini-2.5.
+ *                  Force priority of gemini-3.8-flash-lite-tts and gemini-3.8-flash-tts over gemini-2.5.
  */
 
 const fs = require('fs');
