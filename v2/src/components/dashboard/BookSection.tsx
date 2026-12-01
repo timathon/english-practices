@@ -17,6 +17,11 @@ import { VocabStoryPromptModal } from '../VocabStoryPromptModal'
 import { decryptContent, OBSCURE_KEY } from '../../lib/crypto'
 import { API_URL } from '../../lib/auth'
 import { practiceCache } from '../../lib/practiceCache'
+import {
+  fetchAllRemoteWeights,
+  loadLocalWeights,
+  computeVocabDifficultyScore,
+} from '../../lib/difficultyWeightService'
 
 function formatMeaning(item: any): string {
   if (!item || !item.meaning) return ''
@@ -40,6 +45,20 @@ function formatMeaning(item: any): string {
 
 export function BookSection({ tb, units, records, initialUnit, initialPage, showChinese, isTestdrive, onResetTestdrive, initiallyOpen }: { tb: string; units: Record<string, any[]>; records: any[]; initialUnit?: string; initialPage?: string; showChinese: boolean; isTestdrive?: boolean; onResetTestdrive?: () => void; initiallyOpen: boolean }) {
   const [isOpen, setIsOpen] = useState(initiallyOpen)
+  const [remoteWeights, setRemoteWeights] = useState<Record<string, Record<string, number>>>({})
+
+  useEffect(() => {
+    if (!isOpen) return
+    let cancelled = false
+    fetchAllRemoteWeights().then((data) => {
+      if (!cancelled && data) {
+        setRemoteWeights(data)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen])
   
   const [selectedTestPractice, setSelectedTestPractice] = useState<any | null>(null)
   const [selectedTestAttempts, setSelectedTestAttempts] = useState<any[] | null>(null)
@@ -1152,6 +1171,20 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                                 >
                                   💡
                                 </button>
+                                {(() => {
+                                  const weightsKey = `ep-vg-weights-${p.id}`;
+                                  const weights = { ...loadLocalWeights(weightsKey), ...(remoteWeights[weightsKey] || {}) };
+                                  const totalWords = typeof p.total === 'number' ? p.total : typeof p.wordCount === 'number' ? p.wordCount : undefined;
+                                  const diffScore = computeVocabDifficultyScore(weights, totalWords);
+                                  return (
+                                    <span
+                                      className={`vg-difficulty-score-badge ${diffScore >= 4 ? 'hard' : diffScore <= 2 ? 'easy' : ''}`}
+                                      title={`Vocab Difficulty Index: ${diffScore.toFixed(1)}`}
+                                    >
+                                      {diffScore.toFixed(1)}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                             )}
                             {(isTN || isWM) && (

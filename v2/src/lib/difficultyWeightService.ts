@@ -90,12 +90,9 @@ export function flushPendingWeightSync() {
 
 export async function syncWeightsFromRemote(weightsKey: string): Promise<Record<string, number> | null> {
   try {
-    const res = await fetch(`${API_URL}/api/difficulty-weights`, {
-      credentials: 'include',
-    });
-    if (!res.ok) return null;
+    const allRemote = await fetchAllRemoteWeights();
+    if (!allRemote) return null;
 
-    const allRemote: Record<string, Record<string, number>> = await res.json();
     const remoteForKey = allRemote?.[weightsKey] || {};
     const local = loadLocalWeights(weightsKey);
     const isDirty = getDirtyKeys().has(weightsKey);
@@ -112,4 +109,47 @@ export async function syncWeightsFromRemote(weightsKey: string): Promise<Record<
   } catch {
     return null;
   }
+}
+
+let remoteWeightsCache: Record<string, Record<string, number>> | null = null;
+let remoteWeightsPromise: Promise<Record<string, Record<string, number>> | null> | null = null;
+
+export async function fetchAllRemoteWeights(force = false): Promise<Record<string, Record<string, number>> | null> {
+  if (!force && remoteWeightsCache) return remoteWeightsCache;
+  if (!force && remoteWeightsPromise) return remoteWeightsPromise;
+
+  remoteWeightsPromise = (async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/difficulty-weights`, {
+        credentials: 'include',
+      });
+      if (!res.ok) return null;
+      const data: Record<string, Record<string, number>> = await res.json();
+      remoteWeightsCache = data;
+      return data;
+    } catch {
+      return null;
+    } finally {
+      remoteWeightsPromise = null;
+    }
+  })();
+
+  return remoteWeightsPromise;
+}
+
+export function computeVocabDifficultyScore(
+  weights: Record<string, number>,
+  totalWords?: number
+): number {
+  const recorded = Object.values(weights).filter((v) => typeof v === 'number');
+  if (totalWords && totalWords > 0) {
+    const unpracticed = Math.max(0, totalWords - recorded.length);
+    const sum = recorded.reduce((a, b) => a + b, 0) + unpracticed * 3;
+    return Number((sum / totalWords).toFixed(1));
+  }
+  if (recorded.length > 0) {
+    const sum = recorded.reduce((a, b) => a + b, 0);
+    return Number((sum / recorded.length).toFixed(1));
+  }
+  return 3.0;
 }
