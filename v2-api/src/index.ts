@@ -830,6 +830,11 @@ app.get('/api/practices', async (c) => {
                       lightContent = {
                           sections: sections.map((s: any) => ({ title: s.title || '' }))
                       }
+                  } else if (type.includes('vocab-guide')) {
+                      const vocab = content.unit_vocabulary || []
+                      lightContent = {
+                          wordCount: Array.isArray(vocab) ? vocab.length : 0
+                      }
                   } else if (type.includes('text-navigator')) {
                       const sections = content.sections
                       if (sections) {

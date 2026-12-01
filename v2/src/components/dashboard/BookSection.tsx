@@ -1174,7 +1174,7 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                                 {(() => {
                                   const weightsKey = `ep-vg-weights-${p.id}`;
                                   const weights = { ...loadLocalWeights(weightsKey), ...(remoteWeights[weightsKey] || {}) };
-                                  const totalWords = typeof p.total === 'number' ? p.total : typeof p.wordCount === 'number' ? p.wordCount : undefined;
+                                  const totalWords = typeof p.content?.wordCount === 'number' ? p.content.wordCount : typeof p.total === 'number' ? p.total : typeof p.wordCount === 'number' ? p.wordCount : undefined;
                                   const diffScore = computeVocabDifficultyScore(weights, totalWords);
                                   return (
                                     <span
