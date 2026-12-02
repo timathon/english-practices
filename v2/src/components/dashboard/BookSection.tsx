@@ -45,6 +45,25 @@ function formatMeaning(item: any): string {
 
 export function BookSection({ tb, units, records, initialUnit, initialPage, showChinese, isTestdrive, onResetTestdrive, initiallyOpen }: { tb: string; units: Record<string, any[]>; records: any[]; initialUnit?: string; initialPage?: string; showChinese: boolean; isTestdrive?: boolean; onResetTestdrive?: () => void; initiallyOpen: boolean }) {
   const [isOpen, setIsOpen] = useState(initiallyOpen)
+  const sectionRef = useRef<HTMLElement>(null)
+  const wasOpenRef = useRef(initiallyOpen)
+
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      requestAnimationFrame(() => {
+        const el = sectionRef.current
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        if (rect.bottom > window.innerHeight) {
+          el.scrollIntoView({
+            behavior: 'smooth',
+            block: rect.height <= window.innerHeight ? 'nearest' : 'start',
+          })
+        }
+      })
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen])
   const [remoteWeights, setRemoteWeights] = useState<Record<string, Record<string, number>>>({})
 
   useEffect(() => {
@@ -552,7 +571,7 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
   }
 
   return (
-    <section className="db-book" id={`book-${tb}`}>
+    <section className="db-book" id={`book-${tb}`} ref={sectionRef}>
       <div className="db-book-header">
         <span className="db-book-emoji">{getTextbookEmoji(tb)}</span>
         <h3 className="db-book-title" onClick={() => setIsOpen(!isOpen)} style={{ cursor: 'pointer' }}>{tb}</h3>
