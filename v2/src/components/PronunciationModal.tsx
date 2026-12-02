@@ -1,11 +1,13 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
-import { env, pipeline } from '@huggingface/transformers'
 import { cache } from '../lib/cache'
 import { testdriveRecords } from '../lib/testdriveRecords'
 import { API_URL } from '../lib/auth'
 
-// Configure transformers.js settings
-env.allowRemoteModels = true
+async function loadTransformers() {
+  const mod = await import('@huggingface/transformers')
+  mod.env.allowRemoteModels = true
+  return mod
+}
 
 interface Node {
   id: string
@@ -197,6 +199,7 @@ export function PronunciationModal({ isOpen, onClose, tree, sectionName, practic
       setDownloadProgress(0)
 
       // Initialize pipeline with standard Whisper ONNX speech recognition model (WebGPU accelerated)
+      const { pipeline } = await loadTransformers()
       const transcriber = await pipeline(
         'automatic-speech-recognition',
         'Xenova/whisper-tiny.en',
@@ -229,7 +232,8 @@ export function PronunciationModal({ isOpen, onClose, tree, sectionName, practic
       console.warn('WebGPU fallback to WASM:', err)
       try {
         // Fallback to WASM CPU if WebGPU is not supported by current browser setup
-        const transcriber = await pipeline(
+        const { pipeline } = await loadTransformers()
+      const transcriber = await pipeline(
           'automatic-speech-recognition',
           'Xenova/whisper-tiny.en',
           {

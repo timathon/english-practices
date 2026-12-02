@@ -212,11 +212,16 @@ export function VocabRecallModal({
                 if (audioRef.current) {
                     audioRef.current.pause()
                 }
-                const audio = new Audio(URL.createObjectURL(blob))
+                const objectUrl = URL.createObjectURL(blob)
+                const audio = new Audio(objectUrl)
                 audioRef.current = audio
-                audio.onended = () => setPlayingTarget(null)
-                audio.onerror = () => setPlayingTarget(null)
-                audio.play().catch(() => setPlayingTarget(null))
+                const cleanup = () => {
+                    URL.revokeObjectURL(objectUrl)
+                    setPlayingTarget(null)
+                }
+                audio.onended = cleanup
+                audio.onerror = cleanup
+                audio.play().catch(cleanup)
             } else {
                 setPlayingTarget(null)
             }
