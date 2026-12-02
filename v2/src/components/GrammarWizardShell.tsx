@@ -729,7 +729,7 @@ export function GrammarWizardShell({ data, practiceId, unit, textbook }: any) {
                 <div className="gw-question-area">
                     <div className="gw-prompt-container">
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '10px' }}>
-                            <div className="gw-prompt-category" style={{ margin: 0 }}>{q.category.toUpperCase()}</div>
+                            {q.category && <div className="gw-prompt-category" style={{ margin: 0 }}>{q.category.toUpperCase()}</div>}
                             <button className="gw-prompt-hint-btn" onClick={handleShowHint}>💡</button>
                         </div>
                         <div className="gw-prompt-val">{q.prompt}</div>
