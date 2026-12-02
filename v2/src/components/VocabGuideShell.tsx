@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, memo } from 'react'
 import { Link } from 'react-router-dom'
 import './VocabGuideShell.css'
 import md5 from 'md5'
@@ -34,6 +34,35 @@ function formatMeaning(item: any): string {
     }
     return meaning
 }
+
+interface MemoVocabCardProps {
+    item: any
+    isSelected: boolean
+    isCurrentlyAutoPlaying: boolean
+    isWordPlaying: boolean
+    isSentencePlaying: boolean
+    isSentenceCnVisible: boolean
+    hideCN: boolean
+    isCnRevealed: boolean
+    isLoggedIn: boolean
+    render: () => React.ReactNode
+}
+
+const MemoVocabCard = memo(
+    function MemoVocabCard({ render }: MemoVocabCardProps) {
+        return <>{render()}</>
+    },
+    (prev, next) =>
+        prev.item === next.item &&
+        prev.isSelected === next.isSelected &&
+        prev.isCurrentlyAutoPlaying === next.isCurrentlyAutoPlaying &&
+        prev.isWordPlaying === next.isWordPlaying &&
+        prev.isSentencePlaying === next.isSentencePlaying &&
+        prev.isSentenceCnVisible === next.isSentenceCnVisible &&
+        prev.hideCN === next.hideCN &&
+        prev.isCnRevealed === next.isCnRevealed &&
+        prev.isLoggedIn === next.isLoggedIn
+)
 
 export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const isCf = data?.tts?.by === 'melotts';
@@ -491,8 +520,19 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                     }
 
                                     return (
-                                        <div
+                                        <MemoVocabCard
                                             key={item.originalIndex}
+                                            item={item}
+                                            isSelected={isSelected}
+                                            isCurrentlyAutoPlaying={isCurrentlyAutoPlaying}
+                                            isWordPlaying={playingIndex === item.originalIndex + 10000}
+                                            isSentencePlaying={playingIndex === item.originalIndex}
+                                            isSentenceCnVisible={!!visibleSentenceCn[item.originalIndex]}
+                                            hideCN={hideCN}
+                                            isCnRevealed={forceShowCN.has(item.originalIndex)}
+                                            isLoggedIn={isLoggedIn}
+                                            render={() => (
+                                        <div
                                             ref={(el) => {
                                                 if (el) cardRefs.current.set(item.originalIndex, el)
                                                 else cardRefs.current.delete(item.originalIndex)
@@ -628,6 +668,8 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                 />
                                             </div>
                                         </div>
+                                            )}
+                                        />
                                     )
                                 })}
                             </div>
