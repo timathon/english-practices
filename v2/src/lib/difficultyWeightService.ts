@@ -143,9 +143,10 @@ export function computeVocabDifficultyScore(
 ): number {
   const recorded = Object.values(weights).filter((v) => typeof v === 'number');
   if (totalWords && totalWords > 0) {
-    const unpracticed = Math.max(0, totalWords - recorded.length);
+    const totalEntries = totalWords * 2;
+    const unpracticed = Math.max(0, totalEntries - recorded.length);
     const sum = recorded.reduce((a, b) => a + b, 0) + unpracticed * 3;
-    return Number((sum / totalWords).toFixed(1));
+    return Number((sum / totalEntries).toFixed(1));
   }
   if (recorded.length > 0) {
     const sum = recorded.reduce((a, b) => a + b, 0);
