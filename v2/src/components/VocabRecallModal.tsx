@@ -39,7 +39,7 @@ export function VocabRecallModal({
     const [isRevealed, setIsRevealed] = useState(false)
     const [timeLeft, setTimeLeft] = useState(10)
     const [isFinished, setIsFinished] = useState(false)
-    const [isPlayingAudio, setIsPlayingAudio] = useState(false)
+    const [playingTarget, setPlayingTarget] = useState<'word' | 'sentence' | null>(null)
     const [isRateLocked, setIsRateLocked] = useState(false)
     const [weightDeltaAnim, setWeightDeltaAnim] = useState<number | null>(null)
     const [showHintModal, setShowHintModal] = useState(false)
@@ -202,9 +202,9 @@ export function VocabRecallModal({
         }
     }, [])
 
-    const playWordAudio = useCallback(async (wordText: string) => {
+    const playWordAudio = useCallback(async (wordText: string, target: 'word' | 'sentence' = 'word') => {
         if (!textbook) return
-        setIsPlayingAudio(true)
+        setPlayingTarget(target)
         const url = getAudioUrl(wordText, textbook, isCf)
         try {
             const blob = await audioCache.cacheAudio(url)
@@ -214,15 +214,15 @@ export function VocabRecallModal({
                 }
                 const audio = new Audio(URL.createObjectURL(blob))
                 audioRef.current = audio
-                audio.onended = () => setIsPlayingAudio(false)
-                audio.onerror = () => setIsPlayingAudio(false)
-                audio.play().catch(() => setIsPlayingAudio(false))
+                audio.onended = () => setPlayingTarget(null)
+                audio.onerror = () => setPlayingTarget(null)
+                audio.play().catch(() => setPlayingTarget(null))
             } else {
-                setIsPlayingAudio(false)
+                setPlayingTarget(null)
             }
         } catch (e) {
             console.error('Audio playback error:', e)
-            setIsPlayingAudio(false)
+            setPlayingTarget(null)
         }
     }, [textbook, isCf])
 
@@ -316,7 +316,7 @@ export function VocabRecallModal({
         if (audioRef.current) {
             audioRef.current.pause()
         }
-        setIsPlayingAudio(false)
+        setPlayingTarget(null)
 
         if (currentIndex + 1 >= deck.length) {
             setIsFinished(true)
@@ -372,7 +372,7 @@ export function VocabRecallModal({
         if (timerRef.current) clearInterval(timerRef.current)
         if (weightAnimTimerRef.current) clearTimeout(weightAnimTimerRef.current)
         if (audioRef.current) audioRef.current.pause()
-        setIsPlayingAudio(false)
+        setPlayingTarget(null)
         setWeightDeltaAnim(null)
         setRecallMode(newMode)
         initDeck(newMode)
@@ -501,8 +501,8 @@ export function VocabRecallModal({
                                             </>
                                         )}
                                         <button 
-                                            className={`vg-word-play-btn ${isPlayingAudio ? 'playing' : ''}`}
-                                            onClick={() => playWordAudio(currentItem.word)}
+                                            className={`vg-word-play-btn ${playingTarget === 'word' ? 'playing' : ''}`}
+                                            onClick={() => playWordAudio(currentItem.word, 'word')}
                                             title="Replay pronunciation"
                                         >
                                             <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -531,10 +531,10 @@ export function VocabRecallModal({
                                     {currentItem.context_sentence && (
                                         <div className={`vg-card-context ${highlightContext ? 'is-highlighted' : ''}`} style={{ marginTop: '12px' }}>
                                             <button 
-                                                className={`vg-play-btn ${isPlayingAudio ? 'playing' : ''}`}
+                                                className={`vg-play-btn ${playingTarget === 'sentence' ? 'playing' : ''}`}
                                                 onClick={(e) => {
                                                     e.stopPropagation()
-                                                    playWordAudio(currentItem.context_sentence)
+                                                    playWordAudio(currentItem.context_sentence, 'sentence')
                                                 }}
                                                 title="Play context sentence audio"
                                             >
