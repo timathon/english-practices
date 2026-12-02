@@ -77,6 +77,9 @@ When editing existing codebases:
 * Whenever making a git commit that includes changes to files under `v2/` or `v2-api/` (excluding auto-generated files like `v2/public/textbooks.json`), **update the version badge** at the bottom of the `Navigation` component (`nav-menu`) to the current local date and time (`vYYMMDD-HHMM`, e.g., `v261114-1828`) before committing.
 * If only data JSON files under `v2-data/` are modified, there is no need to update the version badge, rebuild, or redeploy the client app.
 
+## 12. Test Sheet Question Types & Attributes
+* **Reference Guide:** When generating or editing test-sheet JSONs, check [`v2-plan/test-sheet-question-types.md`](file:///home/timathon/codes/smartedu/english-practices/v2-plan/test-sheet-question-types.md) for the mapping between Chinese exam section titles, `section.type`, and special attributes such as `wordbank` and `hideOptionsInitially`.
+
 ---
 
 
@@ -479,6 +482,9 @@ This document defines the rules for extracting and converting textbook data into
     - `"fill-in-the-blank-firstletter"`: Fill-in-the-blank using a first-letter clue.
     - `"multiple-choice"`: Traditional multiple-choice.
     - `"put-words-in-order"`: Reordering scrambled words/punctuation into a complete sentence (连词成句).
+    - `"cloze-passage"`: Passage with `[1]`, `[2]`... placeholders; every question **must** have `options` (4 choices) and a 0-based `answer` index (including `语篇填空` adapted for dropdowns).
+    - `"cloze-passage-wordbank"`: Passage with `[1]`, `[2]`... placeholders filled from a section-level `wordbank` array (e.g., `阅读还原`); questions have `blankIndex`, `prompt`, and a 0-based `answer` index into `wordbank` (no per-question `options`).
+    - `"reading-comprehension"`: Passage with `multiple-choice` questions. For `任务型阅读` or `阅读与表达`, convert open-ended questions to `multiple-choice` (4 options) and set `"hideOptionsInitially": true` at the section level.
   - `wordbank`: (Required for `fill-in-the-blank-wordbank` type) Array of strings representing the vocabulary choices.
   - `questions`: Array of question items.
 - **Question Item Fields:**

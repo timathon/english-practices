@@ -930,8 +930,28 @@ def main():
         if flag in sys.argv:
             sys.argv.remove(flag)
 
+    if "--file" in sys.argv:
+        idx = sys.argv.index("--file")
+        if idx + 1 >= len(sys.argv):
+            print("Error: --file requires a file path.")
+            sys.exit(1)
+        fpath = sys.argv[idx + 1]
+        if not os.path.isfile(fpath):
+            print(f"Error: File '{fpath}' does not exist.")
+            sys.exit(1)
+        with open(fpath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        issues = audit_test_sheet(data, os.path.basename(fpath))
+        if not issues:
+            print(f"✓ {fpath}: 0 issues found.")
+        else:
+            for iss in issues:
+                print(f"[{iss['severity'].upper()}] {iss['type']}: {iss['description']}")
+            sys.exit(1 if any(i["severity"] == "critical" for i in issues) else 0)
+        return
+
     if len(sys.argv) < 2:
-        print("Usage: python3 scripts/genai/audit-scripts/audit_unit.py <unit_folder_path> [--no-llm] [--high]")
+        print("Usage: python3 scripts/genai/audit-scripts/audit_unit.py <unit_folder_path> [--no-llm] [--high] | --file <test_json_path>")
         sys.exit(1)
 
     unit_dir = sys.argv[1].rstrip("/")
@@ -941,6 +961,109 @@ def main():
 
     unit_name = os.path.basename(unit_dir)
     print(f"Auditing practice JSONs in: {unit_dir} (LLM Audit: {use_llm})")
+
+def audit_test_sheet(data, filename):
+    issues = []
+    sections = data.get("sections", [])
+    if not isinstance(sections, list) or not sections:
+        issues.append({
+            "file": filename,
+            "severity": "critical",
+            "type": "missing_sections",
+            "description": "Test sheet has no 'sections' array or it is empty."
+        })
+        return issues
+
+    for s in sections:
+        sid = s.get("id", "unknown")
+        stype = s.get("type", "")
+        stitle = s.get("title", "")
+        questions = s.get("questions", [])
+        passage = s.get("passage", "")
+
+        for q in questions:
+            expl = q.get("explanation", "")
+            if re.search(r"(?:故选|答案选)\s*[A-E]\b", expl):
+                issues.append({
+                    "file": filename,
+                    "severity": "warning",
+                    "type": "explanation_letter_ref",
+                    "description": f"Section '{sid}' question '{q.get('id')}' explanation contains letter reference ('故选/答案选 A-E'), which breaks when options are shuffled."
+                })
+
+        if stype == "cloze-passage":
+            for q in questions:
+                opts = q.get("options")
+                ans = q.get("answer")
+                if not isinstance(opts, list) or len(opts) == 0:
+                    issues.append({
+                        "file": filename,
+                        "severity": "critical",
+                        "type": "cloze_missing_options",
+                        "description": f"Section '{sid}' ({stitle}) is 'cloze-passage' but question '{q.get('id')}' has empty/missing 'options'."
+                    })
+                elif not isinstance(ans, int) or ans < 0 or ans >= len(opts):
+                    issues.append({
+                        "file": filename,
+                        "severity": "critical",
+                        "type": "cloze_invalid_answer",
+                        "description": f"Section '{sid}' question '{q.get('id')}' has invalid 'answer' index {ans} for {len(opts)} options."
+                    })
+                bidx = q.get("blankIndex")
+                if bidx is not None and f"[{bidx}]" not in passage:
+                    issues.append({
+                        "file": filename,
+                        "severity": "warning",
+                        "type": "cloze_blank_mismatch",
+                        "description": f"Section '{sid}' question '{q.get('id')}' has blankIndex {bidx}, but '[{bidx}]' not found in passage."
+                    })
+
+        elif stype == "cloze-passage-wordbank":
+            wb = s.get("wordbank")
+            if not isinstance(wb, list) or len(wb) == 0:
+                issues.append({
+                    "file": filename,
+                    "severity": "critical",
+                    "type": "wordbank_missing",
+                    "description": f"Section '{sid}' ({stitle}) is 'cloze-passage-wordbank' but has empty/missing 'wordbank'."
+                })
+            else:
+                for q in questions:
+                    if "options" in q:
+                        issues.append({
+                            "file": filename,
+                            "severity": "warning",
+                            "type": "wordbank_extra_options",
+                            "description": f"Section '{sid}' question '{q.get('id')}' has 'options' inside 'cloze-passage-wordbank' (should use section 'wordbank')."
+                        })
+                    ans = q.get("answer")
+                    if not isinstance(ans, int) or ans < 0 or ans >= len(wb):
+                        issues.append({
+                            "file": filename,
+                            "severity": "critical",
+                            "type": "wordbank_invalid_answer",
+                            "description": f"Section '{sid}' question '{q.get('id')}' has invalid 'answer' index {ans} for wordbank of size {len(wb)}."
+                        })
+
+        elif stype == "reading-comprehension":
+            if ("任务型阅读" in stitle or "阅读与表达" in stitle) and not s.get("hideOptionsInitially"):
+                issues.append({
+                    "file": filename,
+                    "severity": "warning",
+                    "type": "missing_hide_options",
+                    "description": f"Section '{sid}' ({stitle}) should have 'hideOptionsInitially': true."
+                })
+            for q in questions:
+                if q.get("type") == "open-ended":
+                    issues.append({
+                        "file": filename,
+                        "severity": "warning",
+                        "type": "open_ended_question",
+                        "description": f"Section '{sid}' question '{q.get('id')}' uses 'open-ended' instead of 'multiple-choice'."
+                    })
+
+    return issues
+
 
     # Dynamically find JSON files matching unit prefix or test split patterns
     def find_json_files(kind_pattern):
@@ -965,6 +1088,8 @@ def main():
                     matched.append(f)
                 elif kind_pattern == "pd" and ("-passage-decoder" in f):
                     matched.append(f)
+                elif kind_pattern == "test" and "-test-" in f:
+                    matched.append(f)
         return matched
 
     file_groups = {
@@ -976,7 +1101,8 @@ def main():
         "tn": find_json_files("tn"),
         "wm": find_json_files("wm"),
         "gw": find_json_files("gw"),
-        "pd": find_json_files("pd")
+        "pd": find_json_files("pd"),
+        "test": find_json_files("test")
     }
 
     all_issues = []
@@ -1041,6 +1167,12 @@ def main():
         with open(fpath, "r", encoding="utf-8") as f:
             wm_data = json.load(f)
             all_issues.extend(audit_writing_map(wm_data, fname))
+
+    for fname in file_groups["test"]:
+        fpath = os.path.join(unit_dir, fname)
+        with open(fpath, "r", encoding="utf-8") as f:
+            test_data = json.load(f)
+            all_issues.extend(audit_test_sheet(test_data, fname))
 
     # Deduplicate issues per (json_file, item_id, issue_type) so each issue type gets its own line
     merged_issues = []
