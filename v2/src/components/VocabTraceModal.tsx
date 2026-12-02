@@ -564,13 +564,16 @@ export function VocabTraceModal({ vocabList, startIndex, onClose }: VocabTraceMo
     );
 }
 
-export function AnimatedWordSVG({ word }: { word: string }) {
+export function AnimatedWordSVG({ word, onRoundsComplete }: { word: string; onRoundsComplete?: () => void }) {
     // Combined animation state to ensure atomic renders
     const [animState, setAnimState] = useState({ completed: 0, offset: 200 });
     const completedStrokes = animState.completed;
     const animatingStrokeOffset = animState.offset;
 
     const timerRef = useRef<any>(null);
+    const roundsCompletedRef = useRef(0);
+    const onRoundsCompleteRef = useRef(onRoundsComplete);
+    onRoundsCompleteRef.current = onRoundsComplete;
 
     const letters = word.split('').map((char: string) => {
         return {
@@ -596,6 +599,7 @@ export function AnimatedWordSVG({ word }: { word: string }) {
     const totalStrokes = flattenedStrokes.length;
 
     useEffect(() => {
+        roundsCompletedRef.current = 0;
         setAnimState({ completed: 0, offset: 200 });
     }, [word]);
 
@@ -604,8 +608,13 @@ export function AnimatedWordSVG({ word }: { word: string }) {
         if (totalStrokes === 0) return;
 
         if (completedStrokes >= totalStrokes) {
+            roundsCompletedRef.current += 1;
             const restartTimeout = setTimeout(() => {
-                setAnimState({ completed: 0, offset: 200 });
+                if (roundsCompletedRef.current >= 5 && onRoundsCompleteRef.current) {
+                    onRoundsCompleteRef.current();
+                } else {
+                    setAnimState({ completed: 0, offset: 200 });
+                }
             }, 1300);
             return () => clearTimeout(restartTimeout);
         }
@@ -666,7 +675,10 @@ export function AnimatedWordSVG({ word }: { word: string }) {
     const letterOffsets = rawOffsets.map(x => x + shift);
 
     return (
-        <div className="vt-board-outer" style={{ border: 'none', background: 'transparent', padding: '10px 0', width: '100%', boxShadow: 'none', overflow: 'hidden' }}>
+        <div className="vt-board-outer" style={{ position: 'relative', border: 'none', background: 'transparent', padding: '10px 0', width: '100%', boxShadow: 'none', overflow: 'hidden' }}>
+            {onRoundsCompleteRef.current && (
+                <span className="vt-round-countdown" title="Rounds remaining">{Math.max(1, 5 - roundsCompletedRef.current)}</span>
+            )}
             <svg viewBox={`0 0 ${svgWidth} ${svgHeight}`} width="100%" style={{ maxHeight: '120px' }} className="vt-board-svg">
                 {/* Lined paper guidelines */}
                 <line x1={0} y1={25} x2={svgWidth} y2={25} className="vt-line-top" />

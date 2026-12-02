@@ -98,6 +98,7 @@ This document defines the rules for extracting and converting textbook data into
   - `meaning`: Chinese translation, prioritizing the Chinese in the appendix vocabulary list (including parts of speech where applicable).
   - `page_number`: Extract from the `--- PRINTED PAGE X ---` markers. If a page is `Unnumbered`, infer its number based on the surrounding pages (e.g., if it precedes page 15, it is 14).
   - `context_sentence`: Find the exact sentence from the dialogue or text. Sentences with blanks (like "This is your ____.") cannot be used as a context sentence.
+  - `context_sentence_cn`: Chinese translation of `context_sentence`.
   - `ipa`: Standard British (UK) IPA for single words, enclosed in forward slashes (e.g. `"/ˈpensl/"`).
   - `comparison`: A 'word vs distractor' string for visual or phonetic comparison (e.g., 'winner vs winter', 'hill vs pill').
   - `syllable_type`: 
@@ -126,6 +127,7 @@ This document defines the rules for extracting and converting textbook data into
       "comparison": "ancient vs patient",
       "page_number": "2",
       "context_sentence": "Yaming saw...",
+      "context_sentence_cn": "亚明看见了……",
       "memorization_hook": "联想记忆: ..."
     }
   ],

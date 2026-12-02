@@ -588,11 +588,11 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                 </button>
                                                 <div className="vg-context-body">
                                                     <span
-                                                        className={`vg-sentence ${item.context_sentence_cn ? 'has-translation' : ''}`}
+                                                        className={`vg-sentence ${(item.context_sentence_cn || item.cn) ? 'has-translation' : ''}`}
                                                         onClick={(e) => {
                                                             const idx = item.originalIndex;
                                                             setSelectedCardIndex(idx);
-                                                            if (!item.context_sentence_cn) return;
+                                                            if (!(item.context_sentence_cn || item.cn)) return;
                                                             e.stopPropagation();
                                                             setVisibleSentenceCn(prev => ({ ...prev, [idx]: true }));
                                                             if (sentenceCnTimersRef.current[idx]) {
@@ -606,13 +606,13 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                                 });
                                                             }, 5000);
                                                         }}
-                                                        title={item.context_sentence_cn ? "点击查看中文翻译 (显示5秒)" : undefined}
+                                                        title={(item.context_sentence_cn || item.cn) ? "点击查看中文翻译 (显示5秒)" : undefined}
                                                     >
                                                         "{item.context_sentence}"
                                                     </span>
-                                                    {item.context_sentence_cn && visibleSentenceCn[item.originalIndex] && (
+                                                    {(item.context_sentence_cn || item.cn) && visibleSentenceCn[item.originalIndex] && (
                                                         <div className="vg-sentence-cn-popup">
-                                                            🇨🇳 {item.context_sentence_cn}
+                                                            🇨🇳 {item.context_sentence_cn || item.cn}
                                                         </div>
                                                     )}
                                                 </div>

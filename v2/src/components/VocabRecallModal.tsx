@@ -290,7 +290,7 @@ export function VocabRecallModal({
         return () => {
             if (timerRef.current) clearInterval(timerRef.current)
         }
-    }, [currentIndex, isRevealed, isFinished, deck.length])
+    }, [currentIndex, isRevealed, isFinished, deck.length, recallMode])
 
     useEffect(() => {
         setShowSentenceCn(false)
@@ -453,25 +453,52 @@ export function VocabRecallModal({
                             {/* Question prompt */}
                             <div className="vg-recall-prompt-section">
                                 {currentDirection === 'cn2en' ? (
-                                    <div className="vg-recall-meaning">{meaningText}</div>
+                                    <div className="vg-recall-word-row">
+                                        <span className="vg-recall-lang-tag">CN</span>
+                                        <div className="vg-recall-meaning">{meaningText}</div>
+                                    </div>
                                 ) : (
-                                    <div className="vg-recall-word-title">{currentItem.word}</div>
+                                    <div className="vg-recall-word-row">
+                                        <span className="vg-recall-lang-tag">EN</span>
+                                        <div className="vg-recall-word-title">{currentItem.word}</div>
+                                    </div>
                                 )}
                             </div>
 
                             {/* Countdown status */}
                             {!isRevealed ? (
-                                <div className="vg-recall-timer-badge">
-                                    <span className="timer-icon">⏳</span>
-                                    <span>Time left to recall: <b>{timeLeft}s</b></span>
-                                </div>
+                                <>
+                                    <div className="vg-recall-word-row">
+                                        {currentDirection === 'cn2en' ? (
+                                            <>
+                                                <span className="vg-recall-lang-tag">EN</span>
+                                                <div className="vg-recall-word-title">?</div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="vg-recall-lang-tag">CN</span>
+                                                <div className="vg-recall-meaning">?</div>
+                                            </>
+                                        )}
+                                    </div>
+                                    <div className="vg-recall-timer-badge">
+                                        <span className="timer-icon">⏳</span>
+                                        <b style={{ color: `hsl(${Math.round(((Math.max(1, Math.min(10, timeLeft)) - 1) / 9) * 120)}, 78%, 38%)` }}>{timeLeft}s</b>
+                                    </div>
+                                </>
                             ) : (
                                 <div className="vg-recall-answer-section">
                                     <div className="vg-recall-word-row">
                                         {currentDirection === 'cn2en' ? (
-                                            <div className="vg-recall-word-title">{currentItem.word}</div>
+                                            <>
+                                                <span className="vg-recall-lang-tag">EN</span>
+                                                <div className="vg-recall-word-title">{currentItem.word}</div>
+                                            </>
                                         ) : (
-                                            <div className="vg-recall-meaning">{meaningText}</div>
+                                            <>
+                                                <span className="vg-recall-lang-tag">CN</span>
+                                                <div className="vg-recall-meaning">{meaningText}</div>
+                                            </>
                                         )}
                                         <button 
                                             className={`vg-word-play-btn ${isPlayingAudio ? 'playing' : ''}`}
@@ -481,11 +508,11 @@ export function VocabRecallModal({
                                             <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                                         </button>
                                     </div>
-                                    <AnimatedWordSVG word={currentItem.word} />
+                                    <AnimatedWordSVG word={currentItem.word} onRoundsComplete={handleNext} />
                                     {((currentItem.ipa && currentItem.ipa !== 'none') || currentItem.memorization_hook || currentItem.hint) && (
                                         <div className="vg-card-detail" style={{ justifyContent: 'center', alignItems: 'center', marginTop: '6px', display: 'flex', gap: '8px' }}>
                                             {currentItem.ipa && currentItem.ipa !== 'none' && (
-                                                <span className="vg-card-value font-ipa" style={{ fontSize: '1.05em' }}>{currentItem.ipa}</span>
+                                                <span className="vg-card-value font-ipa">{currentItem.ipa}</span>
                                             )}
                                             {(currentItem.memorization_hook || currentItem.hint) && (
                                                 <button 
@@ -515,7 +542,7 @@ export function VocabRecallModal({
                                             </button>
                                             <div className="vg-context-body">
                                                 <span
-                                                    className={`vg-sentence ${currentItem.context_sentence_cn ? 'has-translation' : ''}`}
+                                                    className={`vg-sentence ${(currentItem.context_sentence_cn || currentItem.cn) ? 'has-translation' : ''}`}
                                                     onClick={(e) => {
                                                         e.stopPropagation()
                                                         setHighlightContext(true)
@@ -524,20 +551,20 @@ export function VocabRecallModal({
                                                             setHighlightContext(false)
                                                         }, 5000)
 
-                                                        if (!currentItem.context_sentence_cn) return
+                                                        if (!(currentItem.context_sentence_cn || currentItem.cn)) return
                                                         setShowSentenceCn(true)
                                                         if (sentenceCnTimerRef.current) clearTimeout(sentenceCnTimerRef.current)
                                                         sentenceCnTimerRef.current = setTimeout(() => {
                                                             setShowSentenceCn(false)
                                                         }, 5000)
                                                     }}
-                                                    title={currentItem.context_sentence_cn ? "点击查看中文翻译 (显示5秒)" : undefined}
+                                                    title={(currentItem.context_sentence_cn || currentItem.cn) ? "点击查看中文翻译 (显示5秒)" : undefined}
                                                 >
                                                     "{currentItem.context_sentence}"
                                                 </span>
-                                                {currentItem.context_sentence_cn && showSentenceCn && (
+                                                {(currentItem.context_sentence_cn || currentItem.cn) && showSentenceCn && (
                                                     <div className="vg-sentence-cn-popup">
-                                                        🇨🇳 {currentItem.context_sentence_cn}
+                                                        🇨🇳 {currentItem.context_sentence_cn || currentItem.cn}
                                                     </div>
                                                 )}
                                             </div>
