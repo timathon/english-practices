@@ -1143,18 +1143,6 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                                 }}
                               >
                                 <button 
-                                  className="vg-play-cards-btn no-shake" 
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    handleOpenVgModal(p, 'flashcards');
-                                  }} 
-                                  title="Start Flashcards"
-                                  style={{ padding: '1px 7px', fontSize: '0.75rem', height: '22px' }}
-                                >
-                                  🃏
-                                </button>
-                                <button 
                                   className="vg-story-prompt-btn no-shake" 
                                   onClick={(e) => {
                                     e.preventDefault();
