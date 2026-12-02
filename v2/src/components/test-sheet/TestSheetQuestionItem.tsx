@@ -401,7 +401,7 @@ export function TestSheetQuestionItem({
     case 'reading-comprehension': {
       const isMultipleChoice = q.type === 'multiple-choice' || (q.options && q.options.length > 0)
       const activeOptIdx = isMultipleChoice ? resolveOptionIndex(userAnswers[q.id], q.options) : null
-      const shouldHideOptions = !!(section.hideOptionsInitially || section.title.includes('任务型阅读'))
+      const shouldHideOptions = !!(section.hideOptionsInitially || section.title.includes('任务型阅读') || section.title.includes('阅读与表达'))
       const isOptionsVisible = !shouldHideOptions || submitted || activeOptIdx !== null || showOptions
 
       return (
@@ -483,9 +483,12 @@ export function TestSheetQuestionItem({
     case 'cloze-passage-wordbank':
     case 'dialogue-completion': {
       const isClozeIndex = section.type === 'cloze-passage'
+      const isWordbankIndex = section.type === 'cloze-passage-wordbank'
       const correctDisplay = isClozeIndex
         ? (typeof q.answer === 'number' && q.options?.[Number(q.answer)] !== undefined ? q.options[Number(q.answer)] : String(q.answer))
-        : String(q.answer)
+        : isWordbankIndex
+          ? (typeof q.answer === 'number' && section.wordbank?.[Number(q.answer)] !== undefined ? section.wordbank[Number(q.answer)] : String(q.answer))
+          : String(q.answer)
 
       const rawUserAns = userAnswers[q.id]
       const userDisplay = (rawUserAns !== undefined && rawUserAns !== null && rawUserAns !== '')
@@ -609,7 +612,7 @@ export function TestSheetQuestionItem({
     case 'multiple-choice': {
       const activeOptIdx = resolveOptionIndex(userAnswers[q.id], q.options)
       const isAnswered = activeOptIdx !== null
-      const shouldHideOptions = !!(section.hideOptionsInitially || section.title.includes('任务型阅读'))
+      const shouldHideOptions = !!(section.hideOptionsInitially || section.title.includes('任务型阅读') || section.title.includes('阅读与表达'))
       const isOptionsVisible = !shouldHideOptions || submitted || isAnswered || showOptions
 
       return (
