@@ -466,6 +466,15 @@ export function VocabRecallModal({
                                     <div className="vg-recall-word-row">
                                         <span className="vg-recall-lang-tag">EN</span>
                                         <div className="vg-recall-word-title">{currentItem.word}</div>
+                                        {isRevealed && (
+                                            <button 
+                                                className={`vg-word-play-btn ${playingTarget === 'word' ? 'playing' : ''}`}
+                                                onClick={() => playWordAudio(currentItem.word, 'word')}
+                                                title="Replay pronunciation"
+                                            >
+                                                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                            </button>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -498,6 +507,13 @@ export function VocabRecallModal({
                                             <>
                                                 <span className="vg-recall-lang-tag">EN</span>
                                                 <div className="vg-recall-word-title">{currentItem.word}</div>
+                                                <button 
+                                                    className={`vg-word-play-btn ${playingTarget === 'word' ? 'playing' : ''}`}
+                                                    onClick={() => playWordAudio(currentItem.word, 'word')}
+                                                    title="Replay pronunciation"
+                                                >
+                                                    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                                </button>
                                             </>
                                         ) : (
                                             <>
@@ -505,13 +521,6 @@ export function VocabRecallModal({
                                                 <div className="vg-recall-meaning">{meaningText}</div>
                                             </>
                                         )}
-                                        <button 
-                                            className={`vg-word-play-btn ${playingTarget === 'word' ? 'playing' : ''}`}
-                                            onClick={() => playWordAudio(currentItem.word, 'word')}
-                                            title="Replay pronunciation"
-                                        >
-                                            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                                        </button>
                                     </div>
                                     <AnimatedWordSVG word={currentItem.word} onRoundsComplete={handleNext} />
                                     {((currentItem.ipa && currentItem.ipa !== 'none') || currentItem.memorization_hook || currentItem.hint) && (

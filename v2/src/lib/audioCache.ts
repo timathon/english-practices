@@ -77,7 +77,11 @@ class AudioCache {
         
         if (!force) {
             const cached = await this.get(cacheKey);
-            if (cached && cached.blob) return cached.blob;
+            if (cached && cached.blob) {
+                // Transparently revalidate in background so reuploaded audio updates silently
+                this.preloadAndSync(url).catch(() => {});
+                return cached.blob;
+            }
         }
 
         try {

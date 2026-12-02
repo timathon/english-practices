@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, memo } from 'react'
 import { Link } from 'react-router-dom'
 import './VocabGuideShell.css'
-import md5 from 'md5'
 import { audioCache } from '../lib/audioCache'
 import { getAudioUrl } from '../lib/practiceAudio'
 import { VocabTraceModal } from './VocabTraceModal'
@@ -33,6 +32,16 @@ function formatMeaning(item: any): string {
         return `phr. ${meaning}`
     }
     return meaning
+}
+
+function PopupCountdown({ seconds = 5 }: { seconds?: number }) {
+    const [left, setLeft] = useState(seconds)
+    useEffect(() => {
+        setLeft(seconds)
+        const id = setInterval(() => setLeft(p => Math.max(1, p - 1)), 1000)
+        return () => clearInterval(id)
+    }, [seconds])
+    return <span className="vg-popup-countdown">{left}s</span>
 }
 
 interface MemoVocabCardProps {
@@ -70,7 +79,8 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const [sortMode, setSortMode] = useState<'default' | 'alpha' | 'difficulty'>('default')
     const [hideCN, setHideCN] = useState(true)
     const [forceShowCN, setForceShowCN] = useState<Set<number>>(new Set())
-    const [isRefreshing, setIsRefreshing] = useState(false)
+    const cnTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({})
+
     const [playingIndex, setPlayingIndex] = useState<number | null>(null)
     const [isAutoPlaying, setIsAutoPlaying] = useState(false)
     const [autoPlayingIndex, setAutoPlayingIndex] = useState<number | null>(null)
@@ -79,7 +89,9 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const autoPlaySessionRef = useRef<number>(0)
     const currentAudioRef = useRef<HTMLAudioElement | null>(null)
     const cardRefs = useRef<Map<number, HTMLDivElement>>(new Map())
-    const [printMode, setPrintMode] = useState<'guide' | 'c2e' | null>(null)
+    const [printMode, setPrintMode] = useState<'guide' | 'test-sheet' | null>(null)
+    const [showPrintModal, setShowPrintModal] = useState<false | 'main' | 'test-order'>(false)
+    const [printTestWords, setPrintTestWords] = useState<{ c2e: any[]; e2c: any[] } | null>(null)
     const [visibleSentenceCn, setVisibleSentenceCn] = useState<Record<number, boolean>>({})
     const sentenceCnTimersRef = useRef<Record<number, any>>({})
 
@@ -222,40 +234,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
         setVocab(sorted)
     }
 
-    const refreshCache = async () => {
-        if (isRefreshing) return
-        setIsRefreshing(true)
-        let updatedCount = 0
-        try {
-            for (const item of vocab) {
-                if (!item.context_sentence || !textbook) continue
-                const url = getAudioUrl(item.context_sentence, textbook, isCf)
-                const baseUrl = url.split('?')[0]
-                const baseHash = md5(baseUrl)
-                const cacheKey = "ep-audio-" + baseHash
-                const cached = await audioCache.get(cacheKey)
-                const currentVersion = cached?.meta?.lastModified || 0
 
-                try {
-                    const headUrl = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`
-                    const response = await fetch(headUrl, { method: 'HEAD' })
-                    const lastModifiedStr = response.headers.get('Last-Modified')
-                    if (lastModifiedStr) {
-                        const lastModified = new Date(lastModifiedStr).getTime()
-                        if (lastModified > currentVersion) {
-                            await audioCache.cacheAudio(url, true)
-                            updatedCount++
-                        }
-                    }
-                } catch (e) {
-                    console.error(`Failed to check ${item.word}`, e)
-                }
-            }
-            alert(`Refresh complete. Updated ${updatedCount} audio files.`)
-        } finally {
-            setIsRefreshing(false)
-        }
-    }
 
     const playSingleAudio = (text: string): Promise<void> => {
         return new Promise(async (resolve) => {
@@ -409,16 +388,30 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     }
 
     const handlePrint = () => {
-        const showChinese = window.confirm("是否在打印的词汇手册中包含中文释义？\n(确定: 包含中文 | 取消: 隐藏中文)");
-        setHideCN(!showChinese);
-        setPrintMode('guide');
-        setTimeout(() => {
-            window.print();
-        }, 150);
+        setShowPrintModal('main');
     };
 
-    const handlePrintC2E = () => {
-        setPrintMode('c2e');
+    const triggerPrint = (mode: 'guide' | 'test-sheet', showChinese?: boolean, shuffleTestSheet = false) => {
+        if (mode === 'guide' && showChinese !== undefined) {
+            setHideCN(!showChinese);
+        }
+        if (mode === 'test-sheet') {
+            if (shuffleTestSheet) {
+                const shuffleArr = (list: any[]) => {
+                    const arr = [...list];
+                    for (let i = arr.length - 1; i > 0; i--) {
+                        const j = Math.floor(Math.random() * (i + 1));
+                        [arr[i], arr[j]] = [arr[j], arr[i]];
+                    }
+                    return arr;
+                };
+                setPrintTestWords({ c2e: shuffleArr(vocab), e2c: shuffleArr(vocab) });
+            } else {
+                setPrintTestWords(null);
+            }
+        }
+        setPrintMode(mode);
+        setShowPrintModal(false);
         setTimeout(() => {
             window.print();
         }, 150);
@@ -427,10 +420,29 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
     const scrollToBottom = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })
 
-    const c2eWords = vocab
+    const c2eWords = printTestWords ? printTestWords.c2e : vocab
+    const e2cWords = printTestWords ? printTestWords.e2c : vocab
 
     return (
-        <div className={`vg-shell ${printMode === 'c2e' ? 'vg-print-c2e-mode' : ''}`} ref={shellRef}>
+        <div className={`vg-shell ${printMode === 'test-sheet' ? 'vg-print-c2e-mode' : ''}`} ref={shellRef}>
+            <style media="print">{`
+                @page {
+                    ${printMode === 'test-sheet' ? 'size: landscape;' : ''}
+                    margin: 14mm 10mm 14mm 10mm;
+                    @top-left {
+                        content: "${(data?.level || `${textbook || ''} ${unit || ''}`).replace(/"/g, '\\"')}";
+                        font-size: 9pt;
+                        color: #64748b;
+                        font-family: system-ui, sans-serif;
+                    }
+                    @top-right {
+                        content: counter(page) " of " counter(pages);
+                        font-size: 9pt;
+                        color: #64748b;
+                        font-family: system-ui, sans-serif;
+                    }
+                }
+            `}</style>
             <table className="vg-print-table">
                 <thead className="vg-print-header-group">
                     <tr>
@@ -487,9 +499,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                 <button id="toggle-cn" onClick={() => setHideCN(!hideCN)} className="vg-control-btn">
                                     <span>{hideCN ? 'Show CN' : 'Hide CN'}</span>
                                 </button>
-                                <button id="refresh-cache" onClick={refreshCache} className={`vg-control-btn ${isRefreshing ? 'loading' : ''}`}>
-                                    <span>{isRefreshing ? 'Checking...' : 'Refresh 🔊'}</span>
-                                </button>
                                 <button id="print-btn" onClick={handlePrint} className="vg-control-btn">
                                     <span>Print 🖨️</span>
                                 </button>
@@ -498,9 +507,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                         <span>Mindmap 🌳</span>
                                     </button>
                                 )}
-                                <button id="print-c2e-btn" onClick={handlePrintC2E} className="vg-control-btn" title="Print Chinese to English Dictation Sheet">
-                                    <span>Print C2E 📝</span>
-                                </button>
                             </div>
 
                             <div className="vg-grid">
@@ -515,7 +521,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                 startAutoPlay(item.originalIndex)
                                             }
                                         } else {
-                                            setSelectedCardIndex(prev => prev === item.originalIndex ? null : item.originalIndex)
+                                            setSelectedCardIndex(item.originalIndex)
                                         }
                                     }
 
@@ -553,6 +559,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                     </span>
                                                     <span className="vg-ipa-container">
                                                         {item.ipa && item.ipa !== 'none' && <span className="vg-ipa">{item.ipa}</span>}
+                                                        {item.syllable_type && <span className="vg-syllable-print">{item.syllable_type.replace(/\s*\([^)]*\)/g, '').trim()}</span>}
                                                         <button
                                                             className={`vg-word-play-btn ${playingIndex === item.originalIndex + 10000 ? 'playing' : ''}`}
                                                             onClick={(e) => {
@@ -573,6 +580,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                         const ecDiff = getWordWeight(item.word, 'en2cn');
                                                         return (
                                                             <div className="vg-difficulty-stack">
+                                                                <span className="vg-difficulty-print-badge">C{ceDiff}E{ecDiff}</span>
                                                                 <span 
                                                                     className={`vg-difficulty-badge ${ceDiff >= 4 ? 'hard' : ceDiff <= 2 ? 'easy' : ''}`}
                                                                     title={`CE Difficulty Index: ${ceDiff}`}
@@ -593,19 +601,37 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                 </div>
                                             </div>
 
-                                            <div className="vg-details" onClick={() => {
-                                                const next = new Set(forceShowCN)
-                                                if (next.has(item.originalIndex)) next.delete(item.originalIndex)
-                                                else next.add(item.originalIndex)
-                                                setForceShowCN(next)
+                                            <div className="vg-details vg-meaning-row" onClick={() => {
+                                                const idx = item.originalIndex
+                                                if (cnTimersRef.current[idx]) {
+                                                    clearTimeout(cnTimersRef.current[idx])
+                                                    delete cnTimersRef.current[idx]
+                                                }
+                                                setForceShowCN(prev => {
+                                                    const next = new Set(prev)
+                                                    if (next.has(idx)) {
+                                                        next.delete(idx)
+                                                    } else {
+                                                        next.add(idx)
+                                                        cnTimersRef.current[idx] = setTimeout(() => {
+                                                            setForceShowCN(cur => {
+                                                                const updated = new Set(cur)
+                                                                updated.delete(idx)
+                                                                return updated
+                                                            })
+                                                            delete cnTimersRef.current[idx]
+                                                        }, 5000)
+                                                    }
+                                                    return next
+                                                })
                                             }}>
                                                 <span className="vg-label">🇨🇳 中文释义:</span>
                                                 <span className="vg-value">
-                                                    {(!hideCN || forceShowCN.has(item.originalIndex)) ? formatMeaning(item) : <span className="vg-placeholder">Click to show</span>}
+                                                    {!hideCN ? formatMeaning(item) : forceShowCN.has(item.originalIndex) ? <span className="vg-meaning-cn-popup"><span>{formatMeaning(item)}</span><PopupCountdown /></span> : <span className="vg-placeholder">Click to show</span>}
                                                 </span>
                                             </div>
 
-                                            <div className="vg-details">
+                                            <div className="vg-details vg-syllable-row">
                                                 <span className="vg-label">🎵 音节类型:</span>
                                                 <span className="vg-value">{item.syllable_type}</span>
                                             </div>
@@ -652,7 +678,8 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                                     </span>
                                                     {(item.context_sentence_cn || item.cn) && visibleSentenceCn[item.originalIndex] && (
                                                         <div className="vg-sentence-cn-popup">
-                                                            🇨🇳 {item.context_sentence_cn || item.cn}
+                                                            <span>🇨🇳 {item.context_sentence_cn || item.cn}</span>
+                                                            <PopupCountdown />
                                                         </div>
                                                     )}
                                                 </div>
@@ -686,7 +713,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
             <div className="vg-mobile-nav mobile-only">
                 <button onClick={toggleSort} className="vg-mobile-btn">
                     <span>
-                        {sortMode === 'default' && '📖'}
+                        {sortMode === 'default' && '↕️'}
                         {sortMode === 'alpha' && '🔤'}
                         {sortMode === 'difficulty' && '🔥'}
                     </span>
@@ -696,45 +723,99 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                     <span>{hideCN ? '㊙️' : '👁️'}</span>
                     <small>{hideCN ? 'Show CN' : 'Hide CN'}</small>
                 </button>
-                <button onClick={refreshCache} className="vg-mobile-btn">
-                    <span>🔄</span>
-                    <small>Refresh</small>
-                </button>
                 <button onClick={handlePrint} className="vg-mobile-btn">
                     <span>🖨️</span>
                     <small>Print</small>
                 </button>
-                <button onClick={handlePrintC2E} className="vg-mobile-btn" title="Print C2E">
-                    <span>📝</span>
-                    <small>C2E</small>
-                </button>
             </div>
 
-            {/* C2E Printable Document */}
+            {/* Test Sheet Printable Document (Landscape, Foldable C2E + E2C) */}
             <div className="vg-c2e-print-doc">
-                <div className="vg-c2e-header">
-                    <div className="vg-c2e-title-row">
-                        <h1 className="vg-c2e-title">Vocabulary Dictation (Chinese ➔ English)</h1>
-                        <span className="vg-c2e-level">{data.level}</span>
-                    </div>
-                    <div className="vg-c2e-meta-row">
-                        <span className="vg-c2e-meta-item">姓名 (Name): <span className="vg-c2e-meta-line"></span></span>
-                        <span className="vg-c2e-meta-item">班级 (Class): <span className="vg-c2e-meta-line"></span></span>
-                        <span className="vg-c2e-meta-item">日期 (Date): <span className="vg-c2e-meta-line"></span></span>
-                        <span className="vg-c2e-meta-item">得分 (Score): <span className="vg-c2e-meta-line short"></span> / {c2eWords.length}</span>
-                    </div>
-                </div>
-
-                <div className="vg-c2e-grid">
-                    {c2eWords.map((item, idx) => (
-                        <div key={item.originalIndex ?? idx} className="vg-c2e-item">
-                            <span className="vg-c2e-num">{idx + 1}.</span>
-                            <span className="vg-c2e-meaning">{formatMeaning(item)}</span>
-                            <span className="vg-c2e-blank-line"></span>
+                <div className="vg-test-sheet-spread">
+                    <div className="vg-test-sheet-half vg-test-sheet-left">
+                        <div className="vg-c2e-header">
+                            <div className="vg-c2e-title-row">
+                                <h1 className="vg-c2e-title">汉译英</h1>
+                                <span className="vg-c2e-level">{data.level}</span>
+                            </div>
+                            <div className="vg-c2e-meta-row">
+                                <span className="vg-c2e-meta-item">姓名: <span className="vg-c2e-meta-line"></span></span>
+                                <span className="vg-c2e-meta-item">班级: <span className="vg-c2e-meta-line"></span></span>
+                                <span className="vg-c2e-meta-item">得分: <span className="vg-c2e-meta-line short"></span> / {c2eWords.length}</span>
+                            </div>
                         </div>
-                    ))}
+                        <div className="vg-c2e-grid">
+                            {c2eWords.map((item, idx) => (
+                                <div key={`c2e-${item.originalIndex ?? idx}`} className="vg-c2e-item">
+                                    <span className="vg-c2e-num">{idx + 1}.</span>
+                                    <span className="vg-c2e-meaning">{formatMeaning(item)}</span>
+                                    <span className="vg-c2e-blank-line"></span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="vg-test-sheet-half vg-test-sheet-right">
+                        <div className="vg-c2e-header">
+                            <div className="vg-c2e-title-row">
+                                <h1 className="vg-c2e-title">英译汉</h1>
+                                <span className="vg-c2e-level">{data.level}</span>
+                            </div>
+                            <div className="vg-c2e-meta-row">
+                                <span className="vg-c2e-meta-item">姓名: <span className="vg-c2e-meta-line"></span></span>
+                                <span className="vg-c2e-meta-item">班级: <span className="vg-c2e-meta-line"></span></span>
+                                <span className="vg-c2e-meta-item">得分: <span className="vg-c2e-meta-line short"></span> / {c2eWords.length}</span>
+                            </div>
+                        </div>
+                        <div className="vg-c2e-grid">
+                            {e2cWords.map((item, idx) => (
+                                <div key={`e2c-${item.originalIndex ?? idx}`} className="vg-c2e-item">
+                                    <span className="vg-c2e-num">{idx + 1}.</span>
+                                    <span className="vg-c2e-meaning">{item.word}</span>
+                                    <span className="vg-c2e-blank-line"></span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
                 </div>
             </div>
+
+            {showPrintModal && (
+                <div className="vg-modal-backdrop" onClick={() => setShowPrintModal(false)}>
+                    <div className="vg-print-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="vg-card-header">
+                            <span className="vg-card-header-title">
+                                {showPrintModal === 'main' ? '🖨️ Print Options' : '📝 Print Test Sheet'}
+                            </span>
+                            <button className="vg-modal-close-btn" onClick={() => setShowPrintModal(false)}>×</button>
+                        </div>
+                        {showPrintModal === 'main' ? (
+                            <div className="vg-print-modal-actions">
+                                <button className="vg-print-option-btn" onClick={() => triggerPrint('guide', true)}>
+                                    <span>🃏 Print Card List</span>
+                                    <small>打印词汇卡片列表</small>
+                                </button>
+                                <button className="vg-print-option-btn" onClick={() => setShowPrintModal('test-order')}>
+                                    <span>📝 Print Test Sheet</span>
+                                    <small>横版对折默写卷：左中译英 (C2E) + 右英译中 (E2C)</small>
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="vg-print-modal-actions">
+                                <p className="vg-print-modal-desc">Choose word order for the test sheet:</p>
+                                <button className="vg-print-option-btn" onClick={() => triggerPrint('test-sheet', undefined, true)}>
+                                    <span>🔀 Shuffle</span>
+                                    <small>随机打乱顺序（中译英、英译中各自独立打乱）</small>
+                                </button>
+                                <button className="vg-print-option-btn" onClick={() => triggerPrint('test-sheet', undefined, false)}>
+                                    <span>📋 In Vocab List Order</span>
+                                    <small>按词汇表顺序</small>
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {showFlashcards && (
                 <VocabFlashcardModal
