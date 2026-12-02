@@ -502,11 +502,6 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                 <button id="print-btn" onClick={handlePrint} className="vg-control-btn">
                                     <span>Print 🖨️</span>
                                 </button>
-                                {data?.unit_vocabulary_mindmap && (
-                                    <button onClick={() => setShowMindmapModal(true)} className="vg-control-btn" style={{ background: '#059669' }} title="Vocabulary Mindmap">
-                                        <span>Mindmap 🌳</span>
-                                    </button>
-                                )}
                             </div>
 
                             <div className="vg-grid">
@@ -713,11 +708,15 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
             <div className="vg-mobile-nav mobile-only">
                 <button onClick={toggleSort} className="vg-mobile-btn">
                     <span>
-                        {sortMode === 'default' && '↕️'}
-                        {sortMode === 'alpha' && '🔤'}
-                        {sortMode === 'difficulty' && '🔥'}
+                        {sortMode === 'default' && '↕️📖'}
+                        {sortMode === 'alpha' && '↕️🔤'}
+                        {sortMode === 'difficulty' && '↕️🔥'}
                     </span>
-                    <small>Sort</small>
+                    <small>
+                        {sortMode === 'default' && 'Textbook Order'}
+                        {sortMode === 'alpha' && 'A-Z'}
+                        {sortMode === 'difficulty' && 'Difficulty (High-Low)'}
+                    </small>
                 </button>
                 <button onClick={() => setHideCN(!hideCN)} className="vg-mobile-btn">
                     <span>{hideCN ? '㊙️' : '👁️'}</span>
