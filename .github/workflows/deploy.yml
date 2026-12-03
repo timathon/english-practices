@@ -31,14 +31,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      
-      # - name: Set up Python
-      #   uses: actions/setup-python@v4
-      #   with:
-      #     python-version: '3.x'
-          
-      # - name: Update Index
-      #   run: python3 scripts/update_index.py
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build v1
+        run: npm run build-v1
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

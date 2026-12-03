@@ -74,20 +74,61 @@ function DashboardPage() {
               style={{
                 textAlign: 'left',
                 cursor: 'pointer',
-                padding: '20px',
+                padding: '20px 22px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '14px',
-                border: '1px solid var(--border-color, #e2e8f0)',
+                gap: '16px',
+                background: 'rgba(30, 41, 59, 0.75)',
+                color: '#f8fafc',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
+                borderRadius: '16px',
+                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.25)',
+                transition: 'transform 0.15s ease, border-color 0.15s ease, background 0.15s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-2px)'
+                e.currentTarget.style.borderColor = 'rgba(96, 165, 250, 0.55)'
+                e.currentTarget.style.background = 'rgba(30, 41, 59, 0.95)'
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)'
+                e.currentTarget.style.borderColor = 'rgba(148, 163, 184, 0.22)'
+                e.currentTarget.style.background = 'rgba(30, 41, 59, 0.75)'
               }}
             >
-              <span style={{ fontSize: '2rem' }}>{book.emoji}</span>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '1.15rem' }}>{book.title}</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+              <div
+                style={{
+                  width: '52px',
+                  height: '52px',
+                  borderRadius: '12px',
+                  background: 'rgba(59, 130, 246, 0.15)',
+                  border: '1px solid rgba(59, 130, 246, 0.28)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.75rem',
+                  flexShrink: 0,
+                }}
+              >
+                {book.emoji}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: '1.15rem', color: '#f8fafc' }}>{book.title}</div>
+                <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginTop: '4px', lineHeight: 1.4 }}>
                   {book.subtitle}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--accent-color, #3b82f6)', marginTop: '6px' }}>
+                <div
+                  style={{
+                    display: 'inline-block',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    color: '#60a5fa',
+                    background: 'rgba(59, 130, 246, 0.14)',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    marginTop: '8px',
+                  }}
+                >
                   {Object.keys(book.units).length} units · Vocab Guide
                 </div>
               </div>
