@@ -26,7 +26,7 @@ export const STATIC_TEXTBOOKS: StaticTextbook[] = [
   {
     id: 'A5A',
     title: 'A5A',
-    subtitle: 'Grade 5 Semester 1 (沪教版新教材五年级上)',
+    subtitle: 'Grade 5 Semester 1 (外研版五年级上)',
     emoji: '📘',
     units: {
       'Unit 1': [{ id: 'A5A_a5a-u1_a5a-u1-vocab-guide', title: "What's on your plate?", type: 'vocab-guide', unit: 'a5a-u1', textbook: 'A5A', total: u1.unit_vocabulary.length, content: u1 }],
