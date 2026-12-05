@@ -186,7 +186,11 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
           const allInline = sec.questions.length > 0 && sec.questions.every(q => q.blankIndex !== undefined)
 
           return (
-            <section key={sec.id || sIdx} className="ts-print-section">
+            <section
+              key={sec.id || sIdx}
+              className="ts-print-section"
+              style={sec.columnBreakBefore ? { breakBefore: 'column', WebkitColumnBreakBefore: 'always' } : undefined}
+            >
               <div className="ts-print-section-header">
                 <div className="ts-print-sec-title">
                   {sec.title}
@@ -195,18 +199,6 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
                   <div className="ts-print-sec-instruction">{renderPromptText(sec.instruction)}</div>
                 )}
               </div>
-
-              {/* Wordbank or Matching options if present */}
-              {(sec.wordbank || sec.options) && sec.type !== 'dialogue-completion' && (
-                <div className="ts-print-box">
-                  <div className="ts-print-box-title">【 {sec.type === 'matching' || sec.type === 'definition-matching' ? '匹配备选选项 / Options' : '词汇备选框 / Word Bank'} 】</div>
-                  <div className="ts-print-wordbank-list">
-                    {(sec.options || sec.wordbank)?.map((w, wIdx) => (
-                      <span key={wIdx} className="ts-print-word-item">{renderOptionContent(w, wIdx)}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {/* Dialogue completion options if present */}
               {sec.type === 'dialogue-completion' && sec.options && sec.options.length > 0 && (
@@ -251,6 +243,18 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
               {sec.passage && (
                 <div className="ts-print-passage">
                   {renderPrintPassage(sec.passage, hasInlineBlanks)}
+                </div>
+              )}
+
+              {/* Wordbank or Matching options if present */}
+              {(sec.wordbank || sec.options) && sec.type !== 'dialogue-completion' && (
+                <div className="ts-print-box">
+                  <div className="ts-print-box-title">【 {sec.type === 'matching' || sec.type === 'definition-matching' ? '匹配备选选项 / Options' : '词汇备选框 / Word Bank'} 】</div>
+                  <div className="ts-print-wordbank-list">
+                    {(sec.options || sec.wordbank)?.map((w, wIdx) => (
+                      <span key={wIdx} className="ts-print-word-item">{renderOptionContent(w, wIdx)}</span>
+                    ))}
+                  </div>
                 </div>
               )}
 

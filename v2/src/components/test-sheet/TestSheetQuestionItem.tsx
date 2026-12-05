@@ -295,7 +295,7 @@ export function TestSheetQuestionItem({
           {submitted && (
             <div className="ts-feedback-detail">
               {!isUserCorrect && (
-                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{String(q.answer)}</strong></p>
+                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{renderPromptText(String(q.answer))}</strong></p>
               )}
               {q.translation && <p className="ts-translation">🇨🇳 {q.translation}</p>}
               {q.explanation && <p className="ts-explanation">💡 {q.explanation}</p>}
@@ -330,13 +330,17 @@ export function TestSheetQuestionItem({
                   const usingQIdx = section.questions.findIndex(otherQ => String(userAnswers[otherQ.id]) === String(opt))
                   const showSuffix = usingQIdx !== -1 && section.questions[usingQIdx].id !== q.id
                   const suffix = showSuffix ? ` 🔹(${usingQIdx + 1})` : ''
+                  const label = formatOptionWithLetter(opt, optIdx)
+                  const displayLabel = label.includes('[HTML:')
+                    ? (label.replace(/\[HTML:\s*[\s\S]*?\]/g, '').trim() + ' 🖼️').trim()
+                    : label
                   return (
                     <option
                       key={optIdx}
                       value={opt}
                       style={showSuffix ? { color: '#2563eb', fontWeight: 'bold' } : undefined}
                     >
-                      {formatOptionWithLetter(opt, optIdx)}{suffix}
+                      {displayLabel}{suffix}
                     </option>
                   )
                 })}
@@ -347,7 +351,7 @@ export function TestSheetQuestionItem({
           {submitted && (
             <div className="ts-feedback-detail">
               {!isUserCorrect && (
-                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{String(q.answer)}</strong></p>
+                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{renderPromptText(String(q.answer))}</strong></p>
               )}
               {q.translation && <p className="ts-translation">🇨🇳 {q.translation}</p>}
               {q.explanation && <p className="ts-explanation">💡 {q.explanation}</p>}
@@ -599,7 +603,7 @@ export function TestSheetQuestionItem({
             <div className="ts-feedback-detail">
               {renderListeningScriptAfterSubmit()}
               {!isUserCorrect && (
-                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{String(q.answer)}</strong></p>
+                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{renderPromptText(String(q.answer))}</strong></p>
               )}
               {q.translation && <p className="ts-translation">🇨🇳 {q.translation}</p>}
               {q.explanation && <p className="ts-explanation">💡 {q.explanation}</p>}
@@ -699,7 +703,7 @@ export function TestSheetQuestionItem({
             <div className="ts-feedback-detail">
               {renderListeningScriptAfterSubmit()}
               {!isUserCorrect && (
-                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{String(q.answer)}</strong></p>
+                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{renderPromptText(String(q.answer))}</strong></p>
               )}
               {q.translation && <p className="ts-translation">🇨🇳 {q.translation}</p>}
               {q.explanation && <p className="ts-explanation">💡 {q.explanation}</p>}
@@ -846,7 +850,7 @@ export function TestSheetQuestionItem({
           {submitted && (
             <div className="ts-feedback-detail">
               {!isUserCorrect && (
-                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{String(q.answer)}</strong></p>
+                <p className="ts-correct-ans-reveal">Correct answer: <strong className="ts-reveal-word">{renderPromptText(String(q.answer))}</strong></p>
               )}
               {q.translation && <p className="ts-translation">🇨🇳 {q.translation}</p>}
               {q.explanation && <p className="ts-explanation">💡 {q.explanation}</p>}

@@ -120,7 +120,7 @@ export const cleanOptionText = (text: string, oIdx: number): string => {
 
 export const renderOptionContent = (opt: string, idx: number): React.ReactNode => {
   const prefix = String.fromCharCode(65 + idx)
-  const cleaned = cleanOptionText(String(opt || ''), idx)
+  const cleaned = cleanOptionText(String(opt || ''), idx).replace(/^[A-Z]\.\s*/, '')
   return (
     <>
       <strong className="ts-option-prefix">{prefix}. </strong>

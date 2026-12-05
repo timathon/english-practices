@@ -7,6 +7,7 @@ export interface AudioSpec {
 export interface Question {
   id: string
   prompt?: string
+  groupInstruction?: string
   answer: string | number | boolean
   options?: string[]
   translation?: string
@@ -21,6 +22,7 @@ export interface Section {
   id: string
   title: string
   instruction: string
+  columnBreakBefore?: boolean
   type:
     | 'fill-in-the-blank-wordbank'
     | 'fill-in-the-blank-firstletter'

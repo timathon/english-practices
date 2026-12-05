@@ -67,8 +67,8 @@ export function shuffleTestData(sourceData: TestSheetData): TestSheetData {
       // Shuffle question-level options (e.g. multiple-choice, cloze-passage) or word order blocks (put-words-in-order)
       if (secCopy.questions && Array.isArray(secCopy.questions)) {
         secCopy.questions = secCopy.questions.map(q => {
-          // Remap numeric answer if section-level wordbank or options was shuffled
-          if (typeof q.answer === 'number') {
+          // Remap numeric answer if section-level wordbank or options was shuffled (only when question doesn't have its own options)
+          if (typeof q.answer === 'number' && !q.options) {
             if (section.wordbank && shuffledWordbank) {
               const originalWord = section.wordbank[q.answer]
               const newIdx = shuffledWordbank.indexOf(originalWord)
@@ -755,7 +755,9 @@ export function TestSheetShell({
                 {/* Wordbank or Matching options pool at top of active section */}
                 {(activeSection.type === 'fill-in-the-blank-wordbank' ||
                   activeSection.type === 'definition-matching' ||
-                  activeSection.type === 'matching') && (activeSection.wordbank || activeSection.options) && (
+                  activeSection.type === 'matching') &&
+                  !activeSection.passage &&
+                  (activeSection.wordbank || activeSection.options) && (
                   <div className="ts-wordbank-pool">
                     {(activeSection.wordbank || activeSection.options)?.map((item, itemIdx) => {
                       const isUsed = activeSection.questions.some(q => {
@@ -837,9 +839,14 @@ export function TestSheetShell({
                       return null
                     }
                     return (
-                      <TestSheetQuestionItem
-                        key={q.id}
-                        q={q}
+                      <div key={q.id} style={{ display: 'contents' }}>
+                        {q.groupInstruction && (
+                          <div style={{ fontWeight: 600, color: '#334155', margin: '12px 0 4px', fontSize: '0.95em' }}>
+                            {q.groupInstruction}
+                          </div>
+                        )}
+                        <TestSheetQuestionItem
+                          q={q}
                         section={activeSection}
                         index={qIdx}
                         submitted={isCurrentSectionEvaluated}
@@ -855,6 +862,7 @@ export function TestSheetShell({
                         highlightedSentence={highlightedSentence}
                         setHighlightedSentence={setHighlightedSentence}
                       />
+                      </div>
                     )
                   })}
                 </div>
