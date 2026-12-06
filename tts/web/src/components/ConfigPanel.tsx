@@ -21,8 +21,8 @@ interface ConfigPanelProps {
   setBatchCharLimit: (val: number) => void;
   batchSize: number;
   setBatchSize: (val: number) => void;
-  model: 'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview';
-  setModel: (val: 'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview') => void;
+  model: 'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview' | 'gemini-3.8-flash-lite-tts' | 'gemini-3.8-flash-tts';
+  setModel: (val: 'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview' | 'gemini-3.8-flash-lite-tts' | 'gemini-3.8-flash-tts') => void;
   silenceThresholdDb: number;
   setSilenceThresholdDb: (val: number) => void;
   historyList: HistoryRecord[];
@@ -131,12 +131,9 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
         </div>
         <div>
           <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.25rem' }}>Voice Name</label>
-          <select value={voiceName} onChange={e => setVoiceName(e.target.value)} style={{ width: '100%' }}>
-            <option value="Kore">Kore (Standard)</option>
-            <option value="Achernar">Achernar (Clear)</option>
-            <option value="Puck">Puck (Energetic)</option>
-            <option value="Fenrir">Fenrir (Deep)</option>
-          </select>
+          <div style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-secondary, rgba(255,255,255,0.04))', color: 'var(--text-primary)', fontSize: '0.875rem', boxSizing: 'border-box' }}>
+            {voiceName}
+          </div>
         </div>
       </div>
 
@@ -192,9 +189,25 @@ export const ConfigPanel: React.FC<ConfigPanelProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
         <div>
           <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.25rem' }}>TTS Model</label>
-          <select value={model} onChange={e => setModel(e.target.value as any)} style={{ width: '100%' }}>
+          <select
+            value={model}
+            onChange={e => {
+              const nextModel = e.target.value as any;
+              setModel(nextModel);
+              if (nextModel === 'gemini-3.8-flash-lite-tts' || nextModel === 'gemini-3.8-flash-tts') {
+                setVoiceName('Kira');
+              } else if (nextModel === 'gemini-3.1-flash-tts-preview') {
+                setVoiceName('Sulafat');
+              } else {
+                setVoiceName('Kore');
+              }
+            }}
+            style={{ width: '100%' }}
+          >
             <option value="gemini-2.5-flash-preview-tts">Gemini 2.5 Flash</option>
             <option value="gemini-3.1-flash-tts-preview">Gemini 3.1 Flash</option>
+            <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash Lite</option>
+            <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash</option>
           </select>
         </div>
         <div>

@@ -9,7 +9,7 @@ import { ProgressModalData } from '../components/ProgressModal';
 export interface UseTtsWorkflowParams {
   passcode: string;
   bookName: string;
-  model: 'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview';
+  model: 'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview' | 'gemini-3.8-flash-lite-tts' | 'gemini-3.8-flash-tts';
   voiceName: string;
   keyType: 'paid' | 'free' | 'custom';
   customApiKey: string;

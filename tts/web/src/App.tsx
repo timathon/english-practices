@@ -20,7 +20,7 @@ export default function App() {
   const [bookName, setBookName] = useState('');
   const [bookError, setBookError] = useState('');
   const [rawInput, setRawInput] = useState('');
-  const [model, setModel] = useState<'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview'>('gemini-2.5-flash-preview-tts');
+  const [model, setModel] = useState<'gemini-2.5-flash-preview-tts' | 'gemini-3.1-flash-tts-preview' | 'gemini-3.8-flash-lite-tts' | 'gemini-3.8-flash-tts'>('gemini-2.5-flash-preview-tts');
   const [voiceName, setVoiceName] = useState('Kore');
   const [keyType, setKeyType] = useState<'paid' | 'free' | 'custom'>('paid');
   const [customApiKey, setCustomApiKey] = useState('');
