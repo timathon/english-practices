@@ -18,24 +18,43 @@ const s3Client = new S3Client({
 const BUCKET_NAME = "embroid-001";
 const PUBLIC_URL_BASE = "https://pub-eb040e4eac0d4c10a0afdebfe07b2fd0.r2.dev";
 
-function runPythonScriptAsync(cmd, timeoutMs) {
+function runPythonScriptAsync(cmd, timeoutMs, pyLogPath = null) {
     return new Promise((resolve, reject) => {
         const startTime = Date.now();
+        let printedModel = null;
+
+        const checkAndPrintModel = (elapsed) => {
+            if (printedModel || !pyLogPath) return;
+            try {
+                if (fs.existsSync(pyLogPath)) {
+                    const content = fs.readFileSync(pyLogPath, 'utf8');
+                    const m = content.match(/USING_MODEL: ([\w\-.]+)/);
+                    if (m) {
+                        printedModel = m[1];
+                        process.stdout.write(`\r\x1b[K🎙️  Using model: ${printedModel}\n`);
+                        process.stdout.write(`⏳ Generating TTS audio... [Elapsed: ${elapsed}s]`);
+                    }
+                }
+            } catch (_) {}
+        };
+
         // Print initial status
         process.stdout.write(`⏳ Generating TTS audio... [Elapsed: 0s]`);
         const timer = setInterval(() => {
             const elapsed = Math.round((Date.now() - startTime) / 1000);
+            checkAndPrintModel(elapsed);
             process.stdout.write(`\r⏳ Generating TTS audio... [Elapsed: ${elapsed}s]`);
         }, 1000);
 
         const child = exec(cmd, { timeout: timeoutMs }, (error, stdout, stderr) => {
             clearInterval(timer);
             const elapsed = Math.round((Date.now() - startTime) / 1000);
+            checkAndPrintModel(elapsed);
             process.stdout.write(`\r⏳ Generating TTS audio... [Elapsed: ${elapsed}s]\n`);
             if (error) {
                 reject(error);
             } else {
-                resolve();
+                resolve(printedModel);
             }
         });
     });
@@ -140,7 +159,7 @@ def get_tts():
                     "speech_config": types.SpeechConfig(
                         voice_config=types.VoiceConfig(
                             prebuilt_voice_config=types.PrebuiltVoiceConfig(
-                                voice_name="Gacrux" if "3.1" in model_name else "${voiceName}"
+                                voice_name="Kira" if "3.8" in model_name else "${voiceName}"
                             )
                         )
                     )
@@ -148,6 +167,7 @@ def get_tts():
 
 
                 prompt = prompt_2_5 if "2.5" in model_name else prompt_3_1
+                print(f"USING_MODEL: {model_name}", flush=True)
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
@@ -155,13 +175,15 @@ def get_tts():
                 )
                 if not response.candidates or not response.candidates[0].content or not response.candidates[0].content.parts:
                     raise ValueError("Blocked or empty response from Gemini API.")
-                print(f"USING_MODEL: {model_name}")
                 return response
             except Exception as e:
                 err_str = str(e)
                 if "429" in err_str:
                     if model_name == models[0]:
                         print("SWITCHING_TO_2_5")
+                        break
+                    elif model_name != models[-1]:
+                        print(f"SWITCHING_FROM: {model_name}")
                         break
                     else:
                         print("MARK_QUOTA_EXHAUSTED")
@@ -217,15 +239,11 @@ except Exception as e:
                         console.log(`Saved failed wav file to: ${backupPath}`);
                     }
 
-                    await runPythonScriptAsync(`python3 "${tempPy}" > "${pyLog}" 2>&1`, currentTimeout);
+                    const printedModel = await runPythonScriptAsync(`python3 "${tempPy}" > "${pyLog}" 2>&1`, currentTimeout, pyLog);
                 }
                 skipTtsCall = false; // Reset for next iteration if any
                 
                 const pyOutput = fs.readFileSync(pyLog, 'utf8');
-                const modelMatch = pyOutput.match(/USING_MODEL: ([\w\-.]+)/);
-                if (modelMatch) {
-                    console.log(`🎙️  Using model: ${modelMatch[1]}`);
-                }
                 if (pyOutput.includes("MARK_QUOTA_EXHAUSTED")) quotaExhausted = true;
                 if (pyOutput.includes("SWITCHING_TO_2_5")) {
                     console.log("\x1b[36m%s\x1b[1m%s\x1b[22m\x1b[0m", "ℹ️ Gemini 2.5 Flash TTS quota exhausted. Switched to ", "Gemini 3.8 Flash Lite TTS");

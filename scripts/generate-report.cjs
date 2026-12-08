@@ -318,7 +318,13 @@ function getHtml(jobState, dateStr) {
         
         batchesHtml += `
         <div class="batch-section" id="batch-${batchId}" style="background-color: ${bgColor}">
-            <h2>Batch: ${batchId}</h2>
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600;">
+                    <input type="checkbox" class="batch-select-cb" data-batch="${batchId}" onchange="toggleBatchSelect('${batchId}', this.checked)">
+                    Select Batch
+                </label>
+                <h2 style="margin: 0;">Batch: ${batchId}</h2>
+            </div>
             ${relativeWav ? `
                 <div class="player-container">
                     <audio id="audio-${batchId}" src="${relativeWav}"></audio>
@@ -344,6 +350,10 @@ function getHtml(jobState, dateStr) {
             const rowClass = item.done === 0 ? 'item-row ready-to-upload' : 'item-row';
             batchesHtml += `
                 <div class="${rowClass}" data-item="${itemJson}">
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin-bottom: 4px;" onclick="event.stopPropagation()">
+                        <input type="checkbox" class="item-upload-cb" ${item.done === 0 ? 'checked' : ''} onchange="onItemCheckboxChange('${batchId}')">
+                        <span style="font-size: 0.85rem; color: #475569;">Select for upload</span>
+                    </label>
                     <div class="item-text">${item.text}</div>
                     <div class="item-meta">MD5: ${item.hash}</div>
                     <div class="item-meta" style="margin-top: 5px; margin-bottom: 5px;">
@@ -410,11 +420,33 @@ function getHtml(jobState, dateStr) {
         <button id="global-upload-btn" class="btn btn-primary floating-btn" onclick="uploadAll()" style="background-color: #10b981; border-color: #10b981;" disabled>Upload (0)</button>
     </div>
     <script>
-        window.addEventListener('DOMContentLoaded', () => {
-            const readyCount = document.querySelectorAll('.item-row.ready-to-upload').length;
+        function updateUploadBtnCount() {
+            const selectedCount = document.querySelectorAll('.item-row .item-upload-cb:checked').length;
             const uploadBtn = document.getElementById('global-upload-btn');
-            uploadBtn.textContent = 'Upload (' + readyCount + ')';
-            if (readyCount > 0) uploadBtn.disabled = false;
+            uploadBtn.textContent = 'Upload (' + selectedCount + ')';
+            uploadBtn.disabled = selectedCount === 0;
+            document.querySelectorAll('.batch-select-cb').forEach(cb => {
+                const batchId = cb.getAttribute('data-batch');
+                const batchCbs = Array.from(document.querySelectorAll('#batch-' + batchId + ' .item-upload-cb'));
+                const checkedCount = batchCbs.filter(c => c.checked).length;
+                cb.checked = batchCbs.length > 0 && checkedCount === batchCbs.length;
+                cb.indeterminate = checkedCount > 0 && checkedCount < batchCbs.length;
+            });
+        }
+
+        function toggleBatchSelect(batchId, checked) {
+            document.querySelectorAll('#batch-' + batchId + ' .item-upload-cb').forEach(cb => {
+                cb.checked = checked;
+            });
+            updateUploadBtnCount();
+        }
+
+        function onItemCheckboxChange(batchId) {
+            updateUploadBtnCount();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            updateUploadBtnCount();
         });
 
         function updateFloatingBtn() {
@@ -468,7 +500,7 @@ function getHtml(jobState, dateStr) {
                     audio.addEventListener('timeupdate', checkEnd);
                 }
             });
-            row.querySelectorAll('input').forEach(inp => {
+            row.querySelectorAll('input.time-input').forEach(inp => {
                 inp.addEventListener('input', () => {
                     row.classList.add('changed');
                     updateFloatingBtn();
@@ -643,9 +675,7 @@ function getHtml(jobState, dateStr) {
 
             btn.textContent = 'Cut ' + successCount + ' OK' + (failCount > 0 ? ', ' + failCount + ' failed' : '');
             
-            const readyCount = document.querySelectorAll('.item-row.ready-to-upload').length;
-            uploadBtn.textContent = 'Upload (' + readyCount + ')';
-            if (readyCount > 0) uploadBtn.disabled = false;
+            updateUploadBtnCount();
             
             setTimeout(() => {
                 updateFloatingBtn();
@@ -653,7 +683,10 @@ function getHtml(jobState, dateStr) {
         }
 
         async function uploadAll() {
-            const readyRows = Array.from(document.querySelectorAll('.item-row.ready-to-upload'));
+            const readyRows = Array.from(document.querySelectorAll('.item-row')).filter(row => {
+                const cb = row.querySelector('.item-upload-cb');
+                return cb && cb.checked;
+            });
             if (readyRows.length === 0) return;
 
             const btn = document.getElementById('global-upload-btn');
@@ -679,6 +712,8 @@ function getHtml(jobState, dateStr) {
                         const data = await res.json();
                         if (data.success) {
                             row.classList.remove('ready-to-upload');
+                            const cb = row.querySelector('.item-upload-cb');
+                            if (cb) cb.checked = false;
                             successCount++;
                         } else {
                             console.error('Error for ' + item.hash + ':', data.error);
@@ -693,9 +728,7 @@ function getHtml(jobState, dateStr) {
 
             btn.textContent = 'Uploaded ' + successCount + ' OK' + (failCount > 0 ? ', ' + failCount + ' failed' : '');
             setTimeout(() => {
-                const readyCount = document.querySelectorAll('.item-row.ready-to-upload').length;
-                btn.textContent = 'Upload (' + readyCount + ')';
-                if (readyCount > 0) btn.disabled = false;
+                updateUploadBtnCount();
             }, 3000);
         }
     </script>
