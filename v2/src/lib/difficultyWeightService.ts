@@ -39,6 +39,9 @@ export function loadLocalWeights(weightsKey: string): Record<string, number> {
 export function saveLocalWeights(weightsKey: string, weights: Record<string, number>) {
   try {
     localStorage.setItem(weightsKey, JSON.stringify(weights));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('ep-weights-updated', { detail: { weightsKey } }));
+    }
   } catch (e) {
     console.error('Failed to save weights:', e);
   }

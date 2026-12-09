@@ -55,6 +55,8 @@ interface MemoVocabCardProps {
     hideCN: boolean
     isCnRevealed: boolean
     isLoggedIn: boolean
+    ceDiff: number
+    ecDiff: number
     render: () => React.ReactNode
 }
 
@@ -71,7 +73,9 @@ const MemoVocabCard = memo(
         prev.isSentenceCnVisible === next.isSentenceCnVisible &&
         prev.hideCN === next.hideCN &&
         prev.isCnRevealed === next.isCnRevealed &&
-        prev.isLoggedIn === next.isLoggedIn
+        prev.isLoggedIn === next.isLoggedIn &&
+        prev.ceDiff === next.ceDiff &&
+        prev.ecDiff === next.ecDiff
 )
 
 export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
@@ -197,7 +201,23 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
 
         setWeights(loadWeights())
 
+        const handleWeightsUpdated = (e: Event) => {
+            const detailKey = (e as CustomEvent<{ weightsKey?: string }>).detail?.weightsKey
+            if (!detailKey || detailKey === weightsKey) {
+                setWeights(loadWeights())
+            }
+        }
+        const handleStorage = (e: StorageEvent) => {
+            if (e.key === weightsKey) {
+                setWeights(loadWeights())
+            }
+        }
+        window.addEventListener('ep-weights-updated', handleWeightsUpdated)
+        window.addEventListener('storage', handleStorage)
+
         return () => {
+            window.removeEventListener('ep-weights-updated', handleWeightsUpdated)
+            window.removeEventListener('storage', handleStorage)
             Object.assign(document.body.style, originalStyle)
             document.body.classList.remove('vg-active')
         }
@@ -522,6 +542,9 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                         }
                                     }
 
+                                    const ceDiff = getWordWeight(item.word, 'cn2en')
+                                    const ecDiff = getWordWeight(item.word, 'en2cn')
+
                                     return (
                                         <MemoVocabCard
                                             key={item.originalIndex}
@@ -534,6 +557,8 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                             hideCN={hideCN}
                                             isCnRevealed={forceShowCN.has(item.originalIndex)}
                                             isLoggedIn={isLoggedIn}
+                                            ceDiff={ceDiff}
+                                            ecDiff={ecDiff}
                                             render={() => (
                                         <div
                                             ref={(el) => {
@@ -854,7 +879,9 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                     isCf={isCf}
                     onClose={() => {
                         setShowRecallModal(false)
-                        setWeights(loadWeights())
+                        requestAnimationFrame(() => {
+                            setWeights(loadWeights())
+                        })
                     }}
                 />
             )}
