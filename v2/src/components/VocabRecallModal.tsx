@@ -43,6 +43,7 @@ export function VocabRecallModal({
     const [playingTarget, setPlayingTarget] = useState<'word' | 'sentence' | null>(null)
     const [isRateLocked, setIsRateLocked] = useState(false)
     const [isShowNowLocked, setIsShowNowLocked] = useState(false)
+    const [showNextBtn, setShowNextBtn] = useState(false)
     const [weightDeltaAnim, setWeightDeltaAnim] = useState<number | null>(null)
     const [showHintModal, setShowHintModal] = useState(false)
     const [hintTimeLeft, setHintTimeLeft] = useState(5)
@@ -174,6 +175,7 @@ export function VocabRecallModal({
         setOriginalDeckLength(shuffled.length)
         setCurrentIndex(0)
         setIsRevealed(false)
+        setShowNextBtn(false)
         setTimeLeft(10)
         setIsFinished(false)
     }, [vocab, loadWeights, recallMode, getWordWeight])
@@ -341,6 +343,7 @@ export function VocabRecallModal({
         } else {
             setCurrentIndex(prev => prev + 1)
             setIsRevealed(false)
+            setShowNextBtn(false)
             setTimeLeft(10)
         }
     }
@@ -372,7 +375,11 @@ export function VocabRecallModal({
                     return copy
                 })
             }
-            handleNext()
+            if (delta > 0) {
+                setShowNextBtn(true)
+            } else {
+                handleNext()
+            }
             return
         }
 
@@ -412,7 +419,12 @@ export function VocabRecallModal({
         weightAnimTimerRef.current = setTimeout(() => {
             weightAnimTimerRef.current = null
             setWeightDeltaAnim(null)
-            handleNext()
+            if (delta > 0) {
+                setIsRateLocked(false)
+                setShowNextBtn(true)
+            } else {
+                handleNext()
+            }
         }, 1000)
     }
 
@@ -666,6 +678,10 @@ export function VocabRecallModal({
                             {!isRevealed ? (
                                 <button className="vg-btn-dont-know" onClick={revealCurrentWord} disabled={isShowNowLocked}>
                                     Show Now
+                                </button>
+                            ) : showNextBtn ? (
+                                <button className="vg-btn-primary" onClick={handleNext}>
+                                    Next →
                                 </button>
                             ) : (
                                 <>
