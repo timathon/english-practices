@@ -143,7 +143,7 @@ function DashboardPage() {
   }
 
   return (
-    <div className="db-container" style={{ maxWidth: '1000px', margin: '24px auto', padding: '0 16px' }}>
+    <div className="db-container" style={{ width: '100%', maxWidth: '1000px', margin: '24px auto', padding: '0 16px', boxSizing: 'border-box', overflowX: 'hidden' }}>
       <BookSection
         tb={selectedBook.id}
         units={selectedBook.units}
