@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react'
 import { HashRouter, Routes, Route, useParams, useNavigate, Navigate } from 'react-router-dom'
 import { BookSection } from '@v2/components/dashboard/BookSection'
 import { VocabGuideShell } from '@v2/components/VocabGuideShell'
+import { setLocalOnlyHooksMode } from '@v2/lib/vocabHookService'
 import { STATIC_TEXTBOOKS, STATIC_VG_BY_ID } from './data/a5a'
+
+setLocalOnlyHooksMode(true)
 
 const BOOK_STORAGE_KEY = 'ep-v1-selected-book'
 

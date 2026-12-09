@@ -13,6 +13,35 @@ export interface VocabHook {
 // In-memory cache for word -> hooks
 const hooksCache: Record<string, VocabHook[]> = {};
 
+// Local-only mode (for v1 static preview)
+let localOnlyMode = false;
+const LOCAL_HOOKS_KEY = 'ep_local_vocab_hooks_v1';
+
+export function setLocalOnlyHooksMode(enabled: boolean) {
+  localOnlyMode = enabled;
+}
+
+export function isLocalOnlyHooksMode(): boolean {
+  return localOnlyMode;
+}
+
+function loadLocalHooks(): Record<string, VocabHook[]> {
+  try {
+    const raw = localStorage.getItem(LOCAL_HOOKS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalHooks(data: Record<string, VocabHook[]>) {
+  try {
+    localStorage.setItem(LOCAL_HOOKS_KEY, JSON.stringify(data));
+  } catch (e) {
+    console.warn('Failed to save local vocab hooks', e);
+  }
+}
+
 // LocalStorage key for user preference
 const PREF_KEY_PREFIX = 'chosen_hook_pref_';
 
@@ -51,6 +80,15 @@ export async function fetchVocabHooks(words: string[]): Promise<Record<string, V
   );
 
   if (normalized.length === 0) return {};
+
+  if (localOnlyMode) {
+    const local = loadLocalHooks();
+    const result: Record<string, VocabHook[]> = {};
+    for (const w of normalized) {
+      result[w] = local[w] || [];
+    }
+    return result;
+  }
 
   // Check which words are missing from cache
   const missingWords = normalized.filter(w => !(w in hooksCache));
@@ -96,15 +134,39 @@ export async function fetchVocabHooks(words: string[]): Promise<Record<string, V
 }
 
 export function getCachedHooksForWord(word: string): VocabHook[] {
-  return hooksCache[word.trim().toLowerCase()] || [];
+  const normalized = word.trim().toLowerCase();
+  if (localOnlyMode) {
+    return loadLocalHooks()[normalized] || [];
+  }
+  return hooksCache[normalized] || [];
 }
 
 /**
  * Submit a new hook for a word
  */
 export async function submitVocabHook(word: string, content: string): Promise<{ success: boolean; hook?: VocabHook; error?: string }> {
+  const normalizedWord = word.trim().toLowerCase();
+  if (localOnlyMode) {
+    const hook: VocabHook = {
+      id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      word: normalizedWord,
+      content: content.trim(),
+      userId: 'local',
+      status: 'approved',
+      createdAt: Date.now(),
+    };
+    const local = loadLocalHooks();
+    if (!local[normalizedWord]) local[normalizedWord] = [];
+    local[normalizedWord].unshift(hook);
+    saveLocalHooks(local);
+    setSelectedHookId(normalizedWord, hook.id);
+    window.dispatchEvent(new CustomEvent('vocab-hooks-updated', {
+      detail: { word: normalizedWord, hook }
+    }));
+    return { success: true, hook };
+  }
+
   try {
-    const normalizedWord = word.trim().toLowerCase();
     const res = await fetch(`${API_URL}/api/vocab-hooks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

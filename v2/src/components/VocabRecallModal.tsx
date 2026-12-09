@@ -35,12 +35,14 @@ export function VocabRecallModal({
     onClose,
 }: VocabRecallModalProps) {
     const [deck, setDeck] = useState<any[]>([])
+    const [originalDeckLength, setOriginalDeckLength] = useState(0)
     const [currentIndex, setCurrentIndex] = useState(0)
     const [isRevealed, setIsRevealed] = useState(false)
     const [timeLeft, setTimeLeft] = useState(10)
     const [isFinished, setIsFinished] = useState(false)
     const [playingTarget, setPlayingTarget] = useState<'word' | 'sentence' | null>(null)
     const [isRateLocked, setIsRateLocked] = useState(false)
+    const [isShowNowLocked, setIsShowNowLocked] = useState(false)
     const [weightDeltaAnim, setWeightDeltaAnim] = useState<number | null>(null)
     const [showHintModal, setShowHintModal] = useState(false)
     const [hintTimeLeft, setHintTimeLeft] = useState(5)
@@ -169,6 +171,7 @@ export function VocabRecallModal({
         })
 
         setDeck(shuffled)
+        setOriginalDeckLength(shuffled.length)
         setCurrentIndex(0)
         setIsRevealed(false)
         setTimeLeft(10)
@@ -269,6 +272,16 @@ export function VocabRecallModal({
         }
     }, [isRevealed])
 
+    useEffect(() => {
+        if (deck.length === 0 || isFinished || isRevealed) {
+            setIsShowNowLocked(false)
+            return
+        }
+        setIsShowNowLocked(true)
+        const t = setTimeout(() => setIsShowNowLocked(false), 1000)
+        return () => clearTimeout(t)
+    }, [currentIndex, isRevealed, isFinished, deck.length, recallMode])
+
     // Handle timer for current question
     useEffect(() => {
         if (deck.length === 0 || isFinished || isRevealed) return
@@ -332,9 +345,37 @@ export function VocabRecallModal({
         }
     }
 
+    /**
+     * In-Session "Forgot Again" Loop (当堂错词回炉):
+     * - Clicking 不认识 (delta > 0) on an original card updates its difficulty index and
+     *   re-queues a copy 3 cards ahead (`isRequeued: true, requeueCount: 1`).
+     * - Re-queued cards do NOT affect the session's total word count (`originalDeckLength`)
+     *   and do NOT modify the difficulty index on 认识/不认识.
+     * - If a re-queued card is still marked 不认识, it re-queues again up to 3 times total.
+     */
     const updateWeight = (delta: number) => {
         if (deck.length === 0 || isRateLocked || weightDeltaAnim !== null) return
         const currentItem = deck[currentIndex]
+
+        if (currentItem?.isRequeued) {
+            // Re-queued items do not affect difficulty index
+            if (delta > 0 && (currentItem.requeueCount || 1) < 3) {
+                const nextRequeue = {
+                    ...currentItem,
+                    isRequeued: true,
+                    requeueCount: (currentItem.requeueCount || 1) + 1,
+                }
+                setDeck(prev => {
+                    const insertAt = Math.min(currentIndex + 4, prev.length)
+                    const copy = [...prev]
+                    copy.splice(insertAt, 0, nextRequeue)
+                    return copy
+                })
+            }
+            handleNext()
+            return
+        }
+
         if (currentItem) {
             const dir: RecallDirection = currentItem.direction || 'cn2en'
             const currentW = getWordWeight(currentItem.word, dir)
@@ -345,6 +386,20 @@ export function VocabRecallModal({
             setWeights(newWeights)
             saveLocalWeights(weightsKey, newWeights)
             queueRemoteWeightSync(weightsKey, newWeights)
+
+            if (delta > 0) {
+                const requeuedItem = {
+                    ...currentItem,
+                    isRequeued: true,
+                    requeueCount: 1,
+                }
+                setDeck(prev => {
+                    const insertAt = Math.min(currentIndex + 4, prev.length)
+                    const copy = [...prev]
+                    copy.splice(insertAt, 0, requeuedItem)
+                    return copy
+                })
+            }
 
             setIsRateLocked(true)
             setWeightDeltaAnim(delta > 0 && currentW < 3 ? 3 - currentW : delta)
@@ -387,7 +442,10 @@ export function VocabRecallModal({
 
     const currentItem = deck[currentIndex]
     const currentDirection: RecallDirection = currentItem?.direction || 'cn2en'
-    const progressPercent = ((currentIndex + 1) / deck.length) * 100
+    const isRequeued = Boolean(currentItem?.isRequeued)
+    const completedOriginalCount = deck.slice(0, currentIndex + 1).filter(x => !x.isRequeued).length
+    const displayTotal = originalDeckLength || deck.length
+    const progressPercent = (completedOriginalCount / displayTotal) * 100
     const meaningText = formatMeaning ? formatMeaning(currentItem) : (currentItem?.meaning || '')
     const currentWeight = currentItem ? getWordWeight(currentItem.word, currentDirection) : 3
     const hardClass = currentWeight >= 4 ? (currentDirection === 'en2cn' ? 'hard-en2cn' : 'hard') : currentWeight <= 2 ? 'easy' : ''
@@ -429,7 +487,14 @@ export function VocabRecallModal({
 
                 {!isFinished && (
                     <div className="vg-card-index-bar">
-                        <span className="vg-card-index">Word {currentIndex + 1} of {deck.length}</span>
+                        <span className="vg-card-index">
+                            Word {completedOriginalCount} of {displayTotal}
+                            {isRequeued && (
+                                <span className="vg-recall-requeue-badge">
+                                    🔄 错词回炉 ({currentItem.requeueCount}/3)
+                                </span>
+                            )}
+                        </span>
                         <span 
                             key={`${currentItem ? currentItem.word : currentIndex}-${currentDirection}-${weightDeltaAnim ?? 'none'}`} 
                             className={`vg-card-weight-badge ${hardClass} ${weightDeltaAnim !== null ? (weightDeltaAnim < 0 ? 'anim-easy' : 'anim-hard') : ''}`}
@@ -449,12 +514,12 @@ export function VocabRecallModal({
                         <div className="vg-flashcard-success-hero">
                             <div className="hero-emoji">🎯</div>
                             <h3>Practice Complete!</h3>
-                            <p>You have reviewed all {deck.length} words in this session.</p>
+                            <p>You have reviewed all {displayTotal} words in this session.</p>
                         </div>
                     </div>
                 ) : (
                     <div className="vg-recall-content-container">
-                        <div className="vg-recall-box">
+                        <div className={`vg-recall-box ${isRequeued ? 'vg-recall-box-requeued' : ''}`}>
                             {/* Question prompt */}
                             <div className="vg-recall-prompt-section">
                                 {currentDirection === 'cn2en' ? (
@@ -599,7 +664,7 @@ export function VocabRecallModal({
                     ) : (
                         <>
                             {!isRevealed ? (
-                                <button className="vg-btn-dont-know" onClick={revealCurrentWord}>
+                                <button className="vg-btn-dont-know" onClick={revealCurrentWord} disabled={isShowNowLocked}>
                                     Show Now
                                 </button>
                             ) : (

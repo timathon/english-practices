@@ -9,6 +9,7 @@ import { VocabDictationModal } from './VocabDictationModal'
 import { VocabRecallModal } from './VocabRecallModal'
 import { VocabStoryPromptModal } from './VocabStoryPromptModal'
 import { VocabMindmapModal } from './VocabMindmapModal'
+import { VocabSyllableModal } from './VocabSyllableModal'
 import { VocabHookSelector } from './VocabHookSelector'
 import { fetchVocabHooks } from '../lib/vocabHookService'
 import { authClient } from '../lib/auth'
@@ -107,6 +108,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     const [showDictationModal, setShowDictationModal] = useState(false)
     const [showRecallModal, setShowRecallModal] = useState(false)
     const [showMindmapModal, setShowMindmapModal] = useState(false)
+    const [showSyllableModal, setShowSyllableModal] = useState(false)
     const [traceList, setTraceList] = useState<any[] | null>(null)
     const [weights, setWeights] = useState<Record<string, number>>({})
     const [isLoggedIn, setIsLoggedIn] = useState(false)
@@ -472,6 +474,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                             {data?.unit_vocabulary_mindmap && (
                                                 <button className="vg-mindmap-btn" onClick={() => setShowMindmapModal(true)} title="Open Unit Vocabulary Mindmap">🌳</button>
                                             )}
+                                            <button className="vg-syllable-btn" onClick={() => setShowSyllableModal(true)} title="Syllable Types Table">🔤</button>
                                         </div>
                                     </div>
                                     <div className="vg-stats-play-row">
@@ -864,6 +867,14 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                     textbook={textbook}
                     isCf={isCf}
                     onClose={() => setShowMindmapModal(false)}
+                />
+            )}
+
+            {showSyllableModal && (
+                <VocabSyllableModal
+                    vocab={vocab}
+                    level={data?.level}
+                    onClose={() => setShowSyllableModal(false)}
                 />
             )}
 

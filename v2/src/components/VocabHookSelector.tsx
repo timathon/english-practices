@@ -6,7 +6,8 @@ import {
   getSelectedHookId, 
   setSelectedHookId, 
   submitVocabHook,
-  fetchVocabHooks
+  fetchVocabHooks,
+  isLocalOnlyHooksMode
 } from '../lib/vocabHookService';
 import './VocabHookSelector.css';
 
@@ -35,6 +36,8 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
 
   const normalizedWord = (word || '').trim().toLowerCase();
+  const isLocalOnly = isLocalOnlyHooksMode();
+  const canEdit = isLoggedIn || isLocalOnly;
 
   // Load hooks and selected preference
   useEffect(() => {
@@ -45,7 +48,7 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
     setSelectedId(getSelectedHookId(normalizedWord));
 
     // If logged in, ensure we fetched hooks for this word
-    if (isLoggedIn) {
+    if (isLoggedIn && !isLocalOnly) {
       fetchVocabHooks([normalizedWord]).then(res => {
         if (res[normalizedWord]) {
           setHooks(res[normalizedWord]);
@@ -129,7 +132,7 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
       {inlineDisplay && (
         <div className="vhook-main-row">
           <span className="vhook-content">{activeText || '暂无巧记'}</span>
-          {isLoggedIn && (
+          {canEdit && (
             <button 
               type="button"
               className="vhook-badge-btn" 
@@ -145,7 +148,7 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
         </div>
       )}
 
-      {!inlineDisplay && isLoggedIn && (
+      {!inlineDisplay && canEdit && (
         <button 
           type="button"
           className="vhook-badge-btn" 
@@ -197,7 +200,9 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
               {/* User / Community Hooks */}
               {hooks.map(h => {
                 const isSelected = selectedId === h.id;
-                const statusTag = h.status === 'approved' 
+                const statusTag = isLocalOnly
+                  ? { label: '本地巧记', cls: 'vhook-tag-community' }
+                  : h.status === 'approved' 
                   ? { label: '社区收录', cls: 'vhook-tag-community' }
                   : h.status === 'pending'
                   ? { label: '审核中 (仅自己可见)', cls: 'vhook-tag-pending' }
@@ -223,7 +228,7 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
                 <div className="vhook-add-title">➕ 贡献我的巧记法</div>
                 <textarea
                   className="vhook-textarea"
-                  placeholder="分享你的联想记忆、谐音或巧记口诀（管理员审核后将展示给所有同学）..."
+                  placeholder={isLocalOnly ? "输入你的联想记忆、谐音或巧记口诀（仅保存在当前浏览器）..." : "分享你的联想记忆、谐音或巧记口诀（管理员审核后将展示给所有同学）..."}
                   value={newHookContent}
                   onChange={e => {
                     if (e.target.value.length <= 150) {
@@ -240,7 +245,7 @@ export const VocabHookSelector: React.FC<VocabHookSelectorProps> = ({
                     onClick={handleSubmit}
                     disabled={isSubmitting || !newHookContent.trim()}
                   >
-                    {isSubmitting ? '提交中...' : '提交审核'}
+                    {isSubmitting ? (isLocalOnly ? '保存中...' : '提交中...') : (isLocalOnly ? '保存巧记' : '提交审核')}
                   </button>
                 </div>
                 {errorMsg && (
