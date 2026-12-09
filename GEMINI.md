@@ -80,6 +80,10 @@ When editing existing codebases:
 ## 12. Test Sheet Question Types & Attributes
 * **Reference Guide:** When generating or editing test-sheet JSONs, check [`v2-plan/test-sheet-question-types.md`](file:///home/timathon/codes/smartedu/english-practices/v2-plan/test-sheet-question-types.md) for the mapping between Chinese exam section titles, `section.type`, and special attributes such as `wordbank` and `hideOptionsInitially`.
 
+## 13. Seeding Practices to Local & Remote DB
+* **Single File Seeding:** When asked to seed a single JSON file to local and/or remote DB, ALWAYS use `npm run seed-one -- <file_path>` (or pass `<file_path>` to `scripts/seed_practices.cjs` without `--force`).
+* **Never Use `--force` for Single-File Seeds:** `--force` clears the entire practices table and re-uploads all 1600+ files, which is slow and can hit Cloudflare Worker CPU limits (`503 error code: 1102`) on remote.
+
 ---
 
 
