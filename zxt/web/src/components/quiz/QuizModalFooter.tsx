@@ -9,6 +9,8 @@ interface QuizModalFooterProps {
   feedback: { isCorrect: boolean; text: string } | null;
   hasSelection: boolean;
   onToggleSelectQuestion?: (qId: string) => void;
+  isQuestionSelected?: boolean;
+  selectedCount?: number;
   onConfirmPublish?: () => void;
   isPurePreview?: boolean;
   onClose: () => void;
@@ -26,6 +28,8 @@ export const QuizModalFooter: React.FC<QuizModalFooterProps> = ({
   feedback,
   hasSelection,
   onToggleSelectQuestion,
+  isQuestionSelected = false,
+  selectedCount = 0,
   onConfirmPublish,
   isPurePreview = false,
   onClose,
@@ -93,15 +97,36 @@ export const QuizModalFooter: React.FC<QuizModalFooterProps> = ({
       </div>
 
       {onConfirmPublish && (
-        <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end px-4">
+        <div className="h-16 px-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+          {onToggleSelectQuestion && _q && (
+            <label
+              onClick={e => e.stopPropagation()}
+              className={`h-7 w-40 justify-center px-3 rounded-full border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition select-none whitespace-nowrap ${
+                isQuestionSelected
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
+                  : 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100 animate-pulse'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isQuestionSelected}
+                onChange={() => onToggleSelectQuestion(_q.id)}
+                className="w-3.5 h-3.5 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
+              />
+              <span>{isQuestionSelected ? '✓ 已选为此作业题目' : '点击加入作业'}</span>
+            </label>
+          )}
+          <div className="text-xs font-bold text-slate-600 whitespace-nowrap">
+            已选 <span className="text-emerald-600 text-sm">{selectedCount}</span> 题
+          </div>
           <button
             onClick={() => {
               onClose();
               onConfirmPublish();
             }}
-            className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
+            className="w-28 shrink-0 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
           >
-            <span>📅 设定作业开始与截止日期</span>
+            <span>作业设定</span>
           </button>
         </div>
       )}

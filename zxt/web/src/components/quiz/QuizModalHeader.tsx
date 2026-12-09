@@ -9,6 +9,9 @@ interface QuizModalHeaderProps {
   currentIndex: number;
   currentRoundQuestions: (PoemQuestion | IdiomQuestion)[];
   isQuestionSelected?: boolean;
+  selectedQuestionIds?: string[];
+  showOnlySelected?: boolean;
+  onToggleShowOnlySelected?: () => void;
   onToggleSelectQuestion?: (qId: string) => void;
   onConfirmPublish?: () => void;
   onClose: () => void;
@@ -26,6 +29,9 @@ export const QuizModalHeader: React.FC<QuizModalHeaderProps> = ({
   currentIndex,
   currentRoundQuestions,
   isQuestionSelected,
+  selectedQuestionIds,
+  showOnlySelected = false,
+  onToggleShowOnlySelected,
   onToggleSelectQuestion,
   onConfirmPublish,
   onClose,
@@ -35,10 +41,10 @@ export const QuizModalHeader: React.FC<QuizModalHeaderProps> = ({
   onSelectIndex,
 }) => {
   return (
-    <div className={`px-6 py-4 flex flex-col gap-2.5 text-white transition-colors ${
+    <div className={`px-6 py-4 flex flex-col gap-2.5 text-white transition-colors border-b ${
       isQuestionSelected
-        ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900'
-        : 'bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 border-b border-amber-600/40'
+        ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-transparent'
+        : 'bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 border-amber-600/40'
     }`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3 flex-wrap">
@@ -47,26 +53,7 @@ export const QuizModalHeader: React.FC<QuizModalHeaderProps> = ({
               👁 学生答题预览
             </span>
           )}
-          <h3 className="font-serif font-bold text-base text-indigo-100">《{poemTitle}》</h3>
-
-          {onToggleSelectQuestion && q && (
-            <label
-              onClick={e => e.stopPropagation()}
-              className={`px-3 py-1 rounded-full border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition select-none ${
-                isQuestionSelected
-                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200 hover:bg-emerald-500/30'
-                  : 'bg-amber-500/30 border-amber-400/80 text-amber-200 hover:bg-amber-500/40 animate-pulse'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={isQuestionSelected}
-                onChange={() => onToggleSelectQuestion(q.id)}
-                className="w-3.5 h-3.5 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer"
-              />
-              <span>{isQuestionSelected ? '✓ 已选为此作业题目' : '✕ 未勾选此题 (点击加入作业)'}</span>
-            </label>
-          )}
+          <h3 className="font-serif font-bold text-base text-indigo-100">{poemTitle}</h3>
         </div>
         <div className="flex items-center gap-3">
           {!isCompleted && (
@@ -89,6 +76,20 @@ export const QuizModalHeader: React.FC<QuizModalHeaderProps> = ({
         </div>
       </div>
 
+      {onToggleShowOnlySelected && !isCompleted && (
+        <div className="flex items-center justify-start">
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-200 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showOnlySelected}
+              onChange={onToggleShowOnlySelected}
+              className="w-3.5 h-3.5 text-sky-500 rounded border-slate-400 focus:ring-sky-500 cursor-pointer"
+            />
+            <span>仅显示选中题目</span>
+          </label>
+        </div>
+      )}
+
       {/* Segmented Progress Bar displaying question states */}
       {!isCompleted && currentRoundQuestions.length > 0 && (
         <div className="flex items-center gap-1.5 pt-1">
@@ -97,7 +98,10 @@ export const QuizModalHeader: React.FC<QuizModalHeaderProps> = ({
             const submittedState = submittedQuestionStates[qItem.id];
             const firstAttempt = firstAttemptResults[qItem.id];
 
-            let bgStyle = 'bg-slate-700/60 border-slate-600/40';
+            const isSelected = selectedQuestionIds?.includes(qItem.id);
+            let bgStyle = isSelected
+              ? 'bg-sky-500/80 border-sky-400 shadow-sky-500/40'
+              : 'bg-slate-700/60 border-slate-600/40';
 
             if (submittedState) {
               if (submittedState.feedback.isCorrect) {

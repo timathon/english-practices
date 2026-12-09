@@ -14,6 +14,7 @@ interface TeacherScheduleModalProps {
   onSetNewAsgnDueDate: (val: string) => void;
   onSetNewAsgnReq: (val: string) => void;
   onClose: () => void;
+  onBackToPreview?: () => void;
   onConfirmPublish: () => void;
 }
 
@@ -30,6 +31,7 @@ export const TeacherScheduleModal: React.FC<TeacherScheduleModalProps> = ({
   onSetNewAsgnDueDate,
   onSetNewAsgnReq,
   onClose,
+  onBackToPreview,
   onConfirmPublish
 }) => {
   const formatDateTimeLocal = (d: Date) => {
@@ -144,10 +146,10 @@ export const TeacherScheduleModal: React.FC<TeacherScheduleModalProps> = ({
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={onBackToPreview || onClose}
             className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
           >
-            ← 返回挑题
+            返回预览
           </button>
           <button
             type="button"

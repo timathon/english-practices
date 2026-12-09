@@ -18,6 +18,7 @@ interface TeacherQuestionReviewModalProps {
   onSetSelectedQuestionIds?: React.Dispatch<React.SetStateAction<string[]>>;
   onSetModalQuestionFilter: (filter: string) => void;
   onPreviewQuestion: (index: number) => void;
+  onPreviewSelected?: () => void;
   onConfirmPublish?: () => void;
   onClose: () => void;
   isReadOnly?: boolean;
@@ -32,6 +33,7 @@ export const TeacherQuestionReviewModal: React.FC<TeacherQuestionReviewModalProp
   onSetSelectedQuestionIds,
   onSetModalQuestionFilter,
   onPreviewQuestion,
+  onPreviewSelected,
   onConfirmPublish,
   onClose,
   isReadOnly = false,
@@ -679,14 +681,16 @@ export const TeacherQuestionReviewModal: React.FC<TeacherQuestionReviewModalProp
                       alert('请至少勾选 1 道题目后再预览！');
                       return;
                     }
-                    if (onConfirmPublish) {
-                      onConfirmPublish();
+                    if (onPreviewSelected) {
+                      onPreviewSelected();
+                    } else {
+                      onPreviewQuestion(0);
                     }
                   }}
                   disabled={selectedQuestionIds.length === 0}
                   className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  👁 预览题目并发布 ({selectedQuestionIds.length} 题) →
+                  预览并发布
                 </button>
               </div>
             </div>

@@ -16,6 +16,7 @@ export const StudentQuizPreviewModal: React.FC<{
   poemTitle: string;
   questions: (PoemQuestion | IdiomQuestion)[];
   initialIndex: number;
+  initialShowOnlySelected?: boolean;
   selectedQuestionIds?: string[];
   onToggleSelectQuestion?: (qId: string) => void;
   onConfirmPublish?: () => void;
@@ -25,6 +26,7 @@ export const StudentQuizPreviewModal: React.FC<{
   poemTitle,
   questions,
   initialIndex,
+  initialShowOnlySelected = false,
   selectedQuestionIds,
   onToggleSelectQuestion,
   onConfirmPublish,
@@ -49,7 +51,12 @@ export const StudentQuizPreviewModal: React.FC<{
   const [selectedSource, setSelectedSource] = useState<{ type: 'bank' | 'slot'; index: number } | null>(null);
 
   // Remediation & Quiz Loop States
-  const [currentRoundQuestions, setCurrentRoundQuestions] = useState<(PoemQuestion | IdiomQuestion)[]>(questions);
+  const [showOnlySelected, setShowOnlySelected] = useState(initialShowOnlySelected);
+  const [currentRoundQuestions, setCurrentRoundQuestions] = useState<(PoemQuestion | IdiomQuestion)[]>(() =>
+    initialShowOnlySelected && selectedQuestionIds
+      ? questions.filter(item => selectedQuestionIds.includes(item.id))
+      : questions
+  );
   const [firstAttemptResults, setFirstAttemptResults] = useState<Record<string, boolean>>({});
   const [userAnswerDetails, setUserAnswerDetails] = useState<Record<string, any>>({});
   const [roundMistakenIds, setRoundMistakenIds] = useState<string[]>([]);
@@ -72,7 +79,12 @@ export const StudentQuizPreviewModal: React.FC<{
   }>>({});
 
   useEffect(() => {
-    setCurrentRoundQuestions(questions);
+    setShowOnlySelected(initialShowOnlySelected);
+    setCurrentRoundQuestions(
+      initialShowOnlySelected && selectedQuestionIds
+        ? questions.filter(item => selectedQuestionIds.includes(item.id))
+        : questions
+    );
     setFirstAttemptResults({});
     setUserAnswerDetails({});
     setRoundMistakenIds([]);
@@ -497,7 +509,7 @@ export const StudentQuizPreviewModal: React.FC<{
         className={`w-full max-w-2xl max-h-[96vh] sm:max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col my-auto transition-all ${
           isQuestionSelected
             ? 'bg-white border border-slate-200'
-            : 'bg-amber-50 border-2 border-amber-400/80 shadow-amber-900/20'
+            : 'bg-amber-50 border border-amber-400/80 shadow-amber-900/20'
         }`}
         onClick={e => e.stopPropagation()}
       >
@@ -509,6 +521,17 @@ export const StudentQuizPreviewModal: React.FC<{
           currentIndex={currentIndex}
           currentRoundQuestions={currentRoundQuestions}
           isQuestionSelected={isQuestionSelected}
+          selectedQuestionIds={selectedQuestionIds}
+          showOnlySelected={showOnlySelected}
+          onToggleShowOnlySelected={onToggleSelectQuestion ? () => {
+            const next = !showOnlySelected;
+            setShowOnlySelected(next);
+            const nextList = next && selectedQuestionIds
+              ? questions.filter(item => selectedQuestionIds.includes(item.id))
+              : questions;
+            setCurrentRoundQuestions(nextList);
+            setCurrentIndex(0);
+          } : undefined}
           onToggleSelectQuestion={onToggleSelectQuestion}
           onConfirmPublish={onConfirmPublish}
           onClose={onClose}
@@ -534,23 +557,6 @@ export const StudentQuizPreviewModal: React.FC<{
           <div className={`p-3 sm:p-6 overflow-y-auto flex-1 space-y-3 sm:space-y-6 transition-colors ${
             isQuestionSelected ? 'bg-slate-50' : 'bg-amber-50'
           }`}>
-            {!isQuestionSelected && (
-              <div className="bg-amber-100 border border-amber-300 text-amber-900 px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-between shadow-2xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-base">⚠️</span>
-                  <span>此题目目前【未勾选选入作业】。在右上角或下方点击按钮可重新加入本次发布。</span>
-                </div>
-                {onToggleSelectQuestion && (
-                  <button
-                    onClick={() => onToggleSelectQuestion(q.id)}
-                    className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-bold shadow-xs transition whitespace-nowrap cursor-pointer"
-                  >
-                    + 加入作业
-                  </button>
-                )}
-              </div>
-            )}
-
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className={`text-xs font-bold px-3 py-1 rounded-full border ${TYPE_COLORS[q.type] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
@@ -684,6 +690,8 @@ export const StudentQuizPreviewModal: React.FC<{
             feedback={feedback}
             hasSelection={hasSelection}
             onToggleSelectQuestion={onToggleSelectQuestion}
+            isQuestionSelected={isQuestionSelected}
+            selectedCount={selectedQuestionIds?.length ?? 0}
             onConfirmPublish={onConfirmPublish}
             isPurePreview={isPurePreview}
             onClose={onClose}

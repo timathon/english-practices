@@ -72,6 +72,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
   const [publishingPoem, setPublishingPoem] = useState<PublishingItem | null>(null);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
   const [previewStartIndex, setPreviewStartIndex] = useState<number | null>(null);
+  const [previewOnlySelected, setPreviewOnlySelected] = useState(false);
   const [modalQuestionFilter, setModalQuestionFilter] = useState<string>('all');
   const [showScheduleModal, setShowScheduleModal] = useState<boolean>(false);
 
@@ -230,7 +231,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
       }
       const allQs = group.questions || [];
       setPublishingPoem({ id: group.id, title: group.title, questions: allQs, isIdiom: true } as any);
-      setSelectedQuestionIds(allQs.map(q => q.id));
+      setSelectedQuestionIds([]);
       setModalQuestionFilter('all');
       return;
     }
@@ -238,7 +239,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
     if (!poem) return;
     const allQs = poem.questions || [];
     setPublishingPoem(poem);
-    setSelectedQuestionIds(allQs.map(q => q.id));
+    setSelectedQuestionIds([]);
     setModalQuestionFilter('all');
   };
 
@@ -527,7 +528,14 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
           modalQuestionFilter={modalQuestionFilter}
           onSetSelectedQuestionIds={setSelectedQuestionIds}
           onSetModalQuestionFilter={setModalQuestionFilter}
-          onPreviewQuestion={(idx) => setPreviewStartIndex(idx)}
+          onPreviewQuestion={(idx) => {
+            setPreviewOnlySelected(false);
+            setPreviewStartIndex(idx);
+          }}
+          onPreviewSelected={() => {
+            setPreviewOnlySelected(true);
+            setPreviewStartIndex(0);
+          }}
           onConfirmPublish={confirmPublishAssignment}
           onClose={() => setPublishingPoem(null)}
         />
@@ -548,6 +556,10 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
           onSetNewAsgnDueDate={setNewAsgnDueDate}
           onSetNewAsgnReq={setNewAsgnReq}
           onClose={() => setShowScheduleModal(false)}
+          onBackToPreview={() => {
+            setShowScheduleModal(false);
+            setPreviewStartIndex(0);
+          }}
           onConfirmPublish={handleFinalPublishAssignment}
         />
       )}
@@ -564,8 +576,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
       {previewStartIndex !== null && publishingPoem && (
         <StudentQuizPreviewModal
           poemTitle={publishingPoem.title}
-          questions={(publishingPoem.questions || []).filter(q => selectedQuestionIds.includes(q.id))}
-          initialIndex={Math.max(0, (publishingPoem.questions || []).filter(q => selectedQuestionIds.includes(q.id)).findIndex(q => q.id === publishingPoem.questions?.[previewStartIndex]?.id))}
+          questions={publishingPoem.questions || []}
+          initialIndex={previewStartIndex}
+          initialShowOnlySelected={previewOnlySelected}
           selectedQuestionIds={selectedQuestionIds}
           onToggleSelectQuestion={(qId) => {
             setSelectedQuestionIds(prev =>
