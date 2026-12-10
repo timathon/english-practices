@@ -328,8 +328,9 @@ This document defines the rules for extracting and converting textbook data into
   ]
 }
 ```
-- **Structure:** Each `tree` is a hierarchical mindmap (root node ID `root`). Hierarchy should reflect the logical flow of the passage (e.g., nesting consequences under causes or responses under prompts). 
-  - **Avoid Flat/Poor Structures:** Do not put all sentences in a flat paragraph node or directly under a single parent. Group sentences logically by creating thematic sub-heading or conceptual nodes (Level 1 and Level 2) first, then placing sentences as child/grandchild nodes under these thematic buckets.
+- **Structure:** Each `tree` is a hierarchical mindmap (root node ID `root`). Hierarchy should reflect the logical flow of the passage (e.g., nesting consequences under causes, supporting details/examples under topic sentences, or dialogue responses under prompts).
+  - **Avoid Flat/Poor Structures:** Do not put all sentences in a flat paragraph node or make all sentence nodes flat leaves at Level 2 under a thematic bucket. Group sentences under thematic sub-heading/conceptual nodes (Level 1), and whenever a sentence is a detail, consequence, example, or reply to a preceding sentence, nest it as a Level 3 (or Level 4) child of that sentence.
+    - *Example:* `"They both rushed back into the kitchen."` and `"The pan was on fire!"` are Level 2 siblings; `"Large flames were jumping into the air."` is nested as a Level 3 child under `"The pan was on fire!"`.
   - **Nesting depth:** Keep the hierarchy structured with a maximum nesting depth of 4 levels (i.e. `root` -> Level 1 -> Level 2 -> Level 3 -> Level 4) to ensure it is easy to navigate. Do not chain sentences infinitely into a single deep path.
 - **Node Rules:**
   - `id`: Unique, logical string IDs (e.g., `root`, `p1`, `p1_1`). IDs must be unique within each `tree`.
@@ -968,6 +969,7 @@ module.exports = {
 ## 16. Phonics Ninja (PN)
 **Source:** Textbook unit markdown (`*-u*.md`, specifically the "Pronunciation" or "Phonics" section).
 **Target:** `*-phonics-ninja.json` (Save in the same folder as source)
+**Prerequisite:** If the textbook unit markdown file does **NOT** contain a "Pronunciation" or "Phonics" section, do **NOT** generate `*-phonics-ninja.json` for that unit.
 
 - **Purpose & Scope:** Focuses on phonics, vowel/consonant contrast, sound-spelling rules, and word/sound discrimination from the textbook's pronunciation sections.
 - **Top-Level Metadata:**

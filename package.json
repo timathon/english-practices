@@ -27,6 +27,7 @@
     "ls": "live-server . --ignore=data,release,temp,templates,scripts,node_modules",
     "seed-v2": "node scripts/seed_practices.cjs && API_URL=https://epapi.vibequizzing.com node scripts/seed_practices.cjs",
     "seed-one": "f() { node scripts/seed_practices.cjs \"$@\" && API_URL=https://epapi.vibequizzing.com node scripts/seed_practices.cjs \"$@\"; }; f",
+    "delete-one": "f() { [ -z \"$1\" ] && echo 'Usage: npm run delete-one -- <file_path>' && exit 1; id=$(echo \"$1\" | sed -E 's|^\\./||; s|^v2-data/||; s|\\.json$||; s|/|_|g'); echo \"Deleting practice id: $id\"; (cd v2-api && npx wrangler d1 execute english-practices-db --local --command \"DELETE FROM practice WHERE id = '$id';\" && npx wrangler d1 execute english-practices-db --remote --yes --command \"DELETE FROM practice WHERE id = '$id';\" && npx wrangler kv key delete --binding V2_CACHE_KV --local practices_catalog && npx wrangler kv key delete --binding V2_CACHE_KV --remote practices_catalog); }; f",
     "deploy-v2": "cd v2 && ../node_modules/.bin/vite build && cp public/favicon-prod.ico dist/favicon.ico && ../node_modules/.bin/wrangler pages deploy dist --project-name=english-practices-v2",
     "deploy-z": "npm run deploy -w zxt-web",
     "deploy-tts-api": "npm run deploy -w tts-api",

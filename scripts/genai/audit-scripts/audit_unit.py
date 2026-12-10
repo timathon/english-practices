@@ -721,7 +721,10 @@ def audit_text_navigator(tn, unit_path, filename):
         sec_name = sec.get("section", "")
         sec_tree = sec.get("tree", {})
         
+        max_depth = [0]
         def check_tn_node(node, depth):
+            if depth > max_depth[0]:
+                max_depth[0] = depth
             nid = node.get("id", "")
             if depth > 4:
                 issues.append({
@@ -768,6 +771,14 @@ def audit_text_navigator(tn, unit_path, filename):
                 check_tn_node(child, depth + 1)
 
         check_tn_node(sec_tree, 0)
+        if max_depth[0] <= 2 and sec_tree.get("children"):
+            issues.append({
+                "json_file": filename,
+                "rule_section": "6. Text Navigator (TN)",
+                "item_id": f"{sec_name}:root",
+                "issue_type": "Flat Tree Structure",
+                "description": f"Section '{sec_name}' has max depth {max_depth[0]} (all sentences are flat leaves without logical Level 3 parent-child nesting)."
+            })
 
     return issues
 
