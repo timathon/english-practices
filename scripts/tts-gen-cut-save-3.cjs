@@ -114,6 +114,7 @@ async function getAudioBatch(tasks, book, options = {}) {
     // Unlike a leading [BREAK] marker, a spoken word is always reliably generated
     // and its trailing silence falls well past the s.start > 0.1 filter threshold.
     const WARMUP = "Warmup sentence. Let's begin.";
+    const includeWarmup25 = ttsSentences.length > 8;
     const parts_3_1 = [];
     parts_3_1.push("Read the provided sentences one by one. Insert a silent 3-second gap between every single sentence. Do not blend the sentences together. Do not shorten the silence. Treat each line break as a hard stop.\n");
     parts_3_1.push(`${WARMUP} ...`);
@@ -126,9 +127,10 @@ async function getAudioBatch(tasks, book, options = {}) {
         }
     }
     const combinedText = parts_3_1.join('\n[long pause: hold silence for 3 seconds]\n');
-    const combinedText_2_5 = [WARMUP, ...ttsSentences].join(' \\n\\n. . . . . . . . . .\\n\\n ');
+    const items_2_5 = includeWarmup25 ? [WARMUP, ...ttsSentences] : ttsSentences;
+    const combinedText_2_5 = "Read clearly at a steady, slightly slower pace suitable for English learners, leaving a clear 2-second silent pause between each item:\n\n" + items_2_5.join(' \n\n. . . . . . . . . .\n\n ');
     
-    console.log(`TTS Batch Request [ID: ${batchId}, Type: ${type}]: ${tasks.length} items.`);
+    console.log(`TTS Batch Request [ID: \x1b[1;36m${batchId}\x1b[0m, Type: ${type}]: ${tasks.length} items.`);
 
     const pythonTimeout = options.timeout || 60000;
     const pythonScript = `
@@ -322,7 +324,7 @@ except Exception as e:
                     const candidateSilences = allSilences.filter(s => s.start > 0.1);
                     
                     // If the TTS model ignores the WARMUP sentence, we will get (tasks.length - 1) pauses.
-                    let warmupSkipped = false;
+                    let warmupSkipped = !includeWarmup25 && !options.use31;
                     let expectedPauses = tasks.length;
                     let silences = [];
                     
