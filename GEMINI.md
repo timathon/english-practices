@@ -465,9 +465,10 @@ This document defines the rules for extracting and converting textbook data into
   - Parenthetical explanations (e.g., `（时态错误 - ...）`) must **NOT** be included in either the `options` strings or a separate explanations field (clean translation strings only).
   - Shuffled index of the correct translation must be specified in the `answer` field (0, 1, or 2).
 - **Structure**:
+  - `ver`: For new `passage-decoder-s` files, include `"ver": "v2"` at the top level. When `"ver": "v2"` is set, include **all sentence nodes** (both leaf and non-leaf nodes with `notes`/`statement` in `text-navigator.json`'s `sections[*].tree`), using each node's exact `id` and **omitting** the `en` field (the frontend derives the `text-navigator` ID and hydrates `en` from `node.text` at runtime). `verb_range` / `verbs[*].verb_range` must still be indexed against the `en` (`node.text`) string in `text-navigator.json`. Legacy `passage-decoder-s` and non-`-s` files (e.g. `passage-decoder-w`) have no `ver` field and include `en` directly.
   - `level`: e.g., "Grade 5 Semester 2 - Unit 1".
   - `title`: e.g., "Passage Decoder".
-  - `sections`: Array of section objects, each containing `title` and `sentences` (array of sentence items: `{ id, en, options, answer, speaker, newline, highlight, verb, verb_range, pattern }`).
+  - `sections`: Array of section objects, each containing `title` and `sentences` (array of sentence items: `{ id, en (omit when ver is "v2"), options, answer, speaker, newline, highlight, verb, verb_range, pattern }`).
 - **Generation**: You may call the Gemini API programmatically (using `GOOGLE_API_KEY_FREE` and `gemini-3.5-flash-lite`) to parse and generate options, or you can perform translations and distractor generation directly within your own context.
 
 ## 10. Test Sheet (TS)

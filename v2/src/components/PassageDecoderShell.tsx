@@ -79,6 +79,9 @@ export function PassageDecoderShell({ data, practiceId, unit, textbook }: any) {
 
     // Vocab Guide loading state
     const [vocabGuide, setVocabGuide] = useState<any>(null);
+    // Linked Text Navigator loading state (for ver === 'v2')
+    const [tnData, setTnData] = useState<any>(null);
+    const [tnLoading, setTnLoading] = useState<boolean>(() => data?.ver === 'v2');
     const [activeWordDetail, setActiveWordDetail] = useState<any>(null);
     const [playingWordAudio, setPlayingWordAudio] = useState(false);
     const [showMainVerb, setShowMainVerb] = useState(false);
@@ -144,6 +147,45 @@ export function PassageDecoderShell({ data, practiceId, unit, textbook }: any) {
                 setVocabGuide(null);
             });
     }, [practiceId]);
+
+    useEffect(() => {
+        if (data?.ver !== 'v2' || !practiceId) {
+            setTnData(null);
+            setTnLoading(false);
+            return;
+        }
+        const tnId = practiceId
+            .replace(/-passage-decoder-[sw]$/, '-text-navigator')
+            .replace(/-passage-decoder$/, '-text-navigator');
+        setTnLoading(true);
+        fetch(API_URL + `/api/practices/${tnId}`, { credentials: 'include' })
+            .then(res => res.json())
+            .then(resData => {
+                if (resData && !resData.error) {
+                    let content = resData.content;
+                    if (resData.isEncrypted && typeof content === 'string') {
+                        try {
+                            content = decryptContent(content, OBSCURE_KEY);
+                        } catch (decErr) {
+                            console.error("Decryption of text-navigator failed:", decErr);
+                            setTnData(null);
+                            setTnLoading(false);
+                            return;
+                        }
+                    }
+                    setTnData(content);
+                } else {
+                    console.warn(`Text navigator not found or error loading: ${tnId}`, resData?.error);
+                    setTnData(null);
+                }
+                setTnLoading(false);
+            })
+            .catch(err => {
+                console.error("Failed to load text navigator in PassageDecoder:", err);
+                setTnData(null);
+                setTnLoading(false);
+            });
+    }, [practiceId, data?.ver]);
 
     const playWordSentenceAudio = async (sentence: string) => {
         if (!textbook || !sentence) return;
@@ -446,11 +488,37 @@ export function PassageDecoderShell({ data, practiceId, unit, textbook }: any) {
         });
     }, [vocabGuide, renderFormattedInlineText]);
 
-    // Sections list with safe IDs
-    const sections = (data.sections || []).map((sec: any, idx: number) => ({
+    const tnSentenceMap = useMemo(() => {
+        const map = new Map<string, string>();
+        if (data?.ver !== 'v2' || !tnData?.sections) return map;
+        const walk = (node: any) => {
+            if (!node) return;
+            if (node.id && node.text !== undefined) {
+                map.set(node.id, node.text);
+            }
+            if (Array.isArray(node.children)) {
+                for (const child of node.children) {
+                    walk(child);
+                }
+            }
+        };
+        for (const sec of tnData.sections) {
+            walk(sec.tree);
+        }
+        return map;
+    }, [data?.ver, tnData]);
+
+    // Sections list with safe IDs (hydrate `en` from text-navigator when ver === 'v2')
+    const sections = useMemo(() => (data.sections || []).map((sec: any, idx: number) => ({
         ...sec,
-        id: sec.id || `sec_${idx + 1}`
-    }));
+        id: sec.id || `sec_${idx + 1}`,
+        sentences: data?.ver === 'v2'
+            ? (sec.sentences || []).map((s: any) => ({
+                ...s,
+                en: s.en ?? tnSentenceMap.get(s.id) ?? ''
+            }))
+            : sec.sentences
+    })), [data.sections, data?.ver, tnSentenceMap]);
 
     const [activeSection, setActiveSection] = useState<any>(null)
     const [autoPlay, setAutoPlay] = useState<boolean>(() => {
@@ -1018,6 +1086,10 @@ export function PassageDecoderShell({ data, practiceId, unit, textbook }: any) {
                 </div>
             </div>
         )
+    }
+
+    if (data?.ver === 'v2' && tnLoading) {
+        return <div className="pd-shell-loading">Loading passage...</div>
     }
 
     if (!q) return null
