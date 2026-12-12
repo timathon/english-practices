@@ -184,6 +184,9 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
         {data.sections.map((sec, sIdx) => {
           const hasInlineBlanks = sec.type === 'cloze-passage' || sec.type === 'cloze-passage-wordbank' || sec.questions.some(q => q.blankIndex !== undefined)
           const allInline = sec.questions.length > 0 && sec.questions.every(q => q.blankIndex !== undefined)
+          const hidePrintOptions = sec.title?.includes('短文填空') || sec.title?.includes('语篇填空')
+          const upsideDownOptions = sec.title?.includes('任务型阅读') || sec.title?.includes('阅读与表达')
+          const upsideDownStyle = upsideDownOptions ? { transform: 'rotate(180deg)' } : undefined
 
           return (
             <section
@@ -201,10 +204,10 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
               </div>
 
               {/* Dialogue completion options if present */}
-              {sec.type === 'dialogue-completion' && sec.options && sec.options.length > 0 && (
+              {!hidePrintOptions && sec.type === 'dialogue-completion' && sec.options && sec.options.length > 0 && (
                 <div className="ts-print-box">
                   <div className="ts-print-box-title">【 补全对话备选选项 / Options 】</div>
-                  <div className="ts-print-dialogue-options-grid">
+                  <div className="ts-print-dialogue-options-grid" style={upsideDownStyle}>
                     {sec.options.map((opt, oIdx) => (
                       <div key={oIdx} className="ts-print-dialogue-opt-item">
                         {renderOptionContent(opt, oIdx)}
@@ -247,10 +250,10 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
               )}
 
               {/* Wordbank or Matching options if present */}
-              {(sec.wordbank || sec.options) && sec.type !== 'dialogue-completion' && (
+              {!hidePrintOptions && (sec.wordbank || sec.options) && sec.type !== 'dialogue-completion' && (
                 <div className="ts-print-box">
                   <div className="ts-print-box-title">【 {sec.type === 'matching' || sec.type === 'definition-matching' ? '匹配备选选项 / Options' : '词汇备选框 / Word Bank'} 】</div>
-                  <div className="ts-print-wordbank-list">
+                  <div className="ts-print-wordbank-list" style={upsideDownStyle}>
                     {(sec.options || sec.wordbank)?.map((w, wIdx) => (
                       <span key={wIdx} className="ts-print-word-item">{renderOptionContent(w, wIdx)}</span>
                     ))}
@@ -259,12 +262,12 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
               )}
 
               {/* Cloze questions options list */}
-              {sec.type === 'cloze-passage' && (
+              {!hidePrintOptions && sec.type === 'cloze-passage' && (
                 <div className="ts-print-cloze-questions">
                   {sec.questions.map((q, qIdx) => (
                     <div key={q.id || qIdx} className="ts-print-cloze-q-row">
                       <span className="ts-print-q-num">({q.blankIndex || qIdx + 1})</span>
-                      <div className="ts-print-options-grid">
+                      <div className="ts-print-options-grid" style={upsideDownStyle}>
                         {q.options?.map((opt, oIdx) => (
                           <span key={oIdx} className="ts-print-option-item">
                             {renderOptionContent(opt, oIdx)}
@@ -296,8 +299,8 @@ export function TestSheetPrintView({ data }: TestSheetPrintViewProps) {
                             <div className="ts-print-q-prompt">
                               <span className="ts-print-q-prefix">( &nbsp;&nbsp;&nbsp; ) {qIdx + 1}.</span> {renderPromptText(q.prompt)}
                             </div>
-                            {q.options && q.options.length > 0 && (
-                              <div className="ts-print-options-grid">
+                            {!hidePrintOptions && q.options && q.options.length > 0 && (
+                              <div className="ts-print-options-grid" style={upsideDownStyle}>
                                 {q.options.map((opt, oIdx) => (
                                   <span key={oIdx} className="ts-print-option-item">
                                     {renderOptionContent(opt, oIdx)}
