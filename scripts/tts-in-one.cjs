@@ -581,6 +581,11 @@ async function main() {
                     console.error(`⚠️ Failed to save progress file: ${e.message}`);
                 }
             }
+
+            if (i < chunks.length - 1) {
+                console.log('⏸️  Pausing 10s before next batch (Ctrl+C to stop safely)...');
+                await new Promise(resolve => setTimeout(resolve, 10000));
+            }
         }
 
         console.log(`\n✅ Successfully generated${jobState.noUpload ? ' (local only, no R2 upload)' : ' and uploaded'} all missing audios!`);
