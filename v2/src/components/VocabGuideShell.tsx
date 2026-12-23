@@ -8,6 +8,7 @@ import { VocabFlashcardModal } from './VocabFlashcardModal'
 import { VocabDictationModal } from './VocabDictationModal'
 import { VocabRecallModal } from './VocabRecallModal'
 import { VocabStoryPromptModal } from './VocabStoryPromptModal'
+import { VocabSongModal } from './VocabSongModal'
 import { VocabMindmapModal } from './VocabMindmapModal'
 import { VocabSyllableModal } from './VocabSyllableModal'
 import { VocabHookSelector } from './VocabHookSelector'
@@ -109,6 +110,7 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
     // Modal Triggers
     const [showFlashcards, setShowFlashcards] = useState(false)
     const [showStoryPromptModal, setShowStoryPromptModal] = useState(false)
+    const [showSongModal, setShowSongModal] = useState(false)
     const [showDictationModal, setShowDictationModal] = useState(false)
     const [showRecallModal, setShowRecallModal] = useState(false)
     const [showMindmapModal, setShowMindmapModal] = useState(false)
@@ -488,6 +490,9 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                                     <div className="vg-stats-bar">
                                         <span>Total: <b>{vocab.length}</b></span>
                                         <div className="vg-stats-buttons">
+                                            {data?.has_vocab_song && (
+                                                <button className="vg-song-btn" onClick={() => setShowSongModal(true)} title="Vocab Song">🎵</button>
+                                            )}
                                             <button className="vg-story-prompt-btn" onClick={() => setShowStoryPromptModal(true)} title="AI Story Prompt">🤖</button>
                                             <button className="vg-dictation-btn" onClick={() => setShowDictationModal(true)} title="Start Dictation">✍️</button>
                                             <button className="vg-recall-btn" onClick={() => setShowRecallModal(true)} title="Start Rapid Thinking Practice">💡</button>
@@ -850,6 +855,16 @@ export function VocabGuideShell({ data, practiceId, textbook, unit }: any) {
                     practiceId={practiceId}
                     isCf={isCf}
                     onClose={() => setShowFlashcards(false)}
+                />
+            )}
+
+            {showSongModal && (
+                <VocabSongModal
+                    isOpen={showSongModal}
+                    vocabGuideId={practiceId}
+                    vocab={vocab}
+                    unitTitle={data?.level}
+                    onClose={() => setShowSongModal(false)}
                 />
             )}
 

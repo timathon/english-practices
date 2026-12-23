@@ -14,6 +14,7 @@ import { VocabFlashcardModal } from '../VocabFlashcardModal'
 import { VocabDictationModal } from '../VocabDictationModal'
 import { VocabRecallModal } from '../VocabRecallModal'
 import { VocabStoryPromptModal } from '../VocabStoryPromptModal'
+import { VocabSongModal } from '../VocabSongModal'
 import { decryptContent, OBSCURE_KEY } from '../../lib/crypto'
 import { API_URL } from '../../lib/auth'
 import { practiceCache } from '../../lib/practiceCache'
@@ -170,14 +171,14 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
   }
 
   const [activeVgModal, setActiveVgModal] = useState<{
-    type: 'flashcards' | 'dictation' | 'recall' | 'story-prompt'
+    type: 'flashcards' | 'dictation' | 'recall' | 'story-prompt' | 'song'
     practice: any
     vocab: any[]
     chunks: any[][]
     isCf: boolean
   } | null>(null)
 
-  const handleOpenVgModal = async (p: any, modalType: 'flashcards' | 'dictation' | 'recall' | 'story-prompt') => {
+  const handleOpenVgModal = async (p: any, modalType: 'flashcards' | 'dictation' | 'recall' | 'story-prompt' | 'song') => {
     let content = p.content
     if (!content || !content.unit_vocabulary) {
       // 1. Check synchronous mem cache or IndexedDB first
@@ -798,7 +799,10 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                 return 5;
               };
               const vocabItems = items
-                .filter((p: any) => p.type.toLowerCase().includes('vocab') || p.type.toLowerCase().includes('spelling') || p.type.toLowerCase().includes('phonics'))
+                .filter((p: any) => {
+                  const t = p.type.toLowerCase();
+                  return (t.includes('vocab') || t.includes('spelling') || t.includes('phonics')) && !t.includes('vocab-song');
+                })
                 .sort((a: any, b: any) => {
                   const pA = getVocabPriority(a.type);
                   const pB = getVocabPriority(b.type);
@@ -913,7 +917,7 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                 ...grammarGuardItems.map((p: any) => p.id)
               ]);
               const otherItems = items
-                .filter((p: any) => !matchedIds.has(p.id))
+                .filter((p: any) => !matchedIds.has(p.id) && !p.type.toLowerCase().includes('vocab-song'))
                 .sort((a: any, b: any) => {
                   const typeA = (a.type || '').toLowerCase();
                   const typeB = (b.type || '').toLowerCase();
@@ -1142,6 +1146,20 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
                                   e.stopPropagation();
                                 }}
                               >
+                                {(p?.has_vocab_song || p?.content?.has_vocab_song || items.some((x: any) => x.id === p.id.replace(/vocab-guide/i, 'vocab-song'))) && (
+                                <button 
+                                  className="vg-song-btn no-shake" 
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleOpenVgModal(p, 'song');
+                                  }} 
+                                  title="Vocab Song"
+                                  style={{ padding: '1px 7px', fontSize: '0.75rem', height: '22px' }}
+                                >
+                                  🎵
+                                </button>
+                                )}
                                 <button 
                                   className="vg-story-prompt-btn no-shake" 
                                   onClick={(e) => {
@@ -1473,6 +1491,16 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
         textbook={activeVgModal.practice.textbook}
         practiceId={activeVgModal.practice.id}
         isCf={activeVgModal.isCf}
+        onClose={() => setActiveVgModal(null)}
+      />
+    )}
+
+    {activeVgModal && activeVgModal.type === 'song' && (
+      <VocabSongModal
+        isOpen={true}
+        vocabGuideId={activeVgModal.practice.id}
+        vocab={activeVgModal.vocab}
+        unitTitle={activeVgModal.practice.title}
         onClose={() => setActiveVgModal(null)}
       />
     )}

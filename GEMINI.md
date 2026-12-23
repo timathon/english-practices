@@ -1064,6 +1064,53 @@ module.exports = {
 **Crucially, do NOT use any text found within `VISUAL` or `LAYOUT` markers (e.g., `*[*VISUAL: ...*]*` or `*[*LAYOUT: ...*]*`) as source material for practice items, sentences, or contexts.**
 
 **Always use ASCII straight apostrophes (`'`) instead of curly apostrophes (`’` / U+2019) in all generated or edited Markdown and practice JSONs.**
+
+## 18. Vocab Song (VS)
+**Source:** `*-vocab-guide.json` (and `*.md` for unit topic & tone).
+**Target:** `*-vocab-song.json` (Save in the same folder as source)
+
+- **Purpose:** Data source for the karaoke-style HTML player that scrolls/highlights lyrics in sync with audio, bolds unit vocabulary items, and shows the matching vocab card from `*-vocab-guide.json` on hover/tap.
+- **Schema:**
+```json
+{
+  "level": "Grade 3 Semester 2",
+  "part": "Unit 1",
+  "title": "Animal Friends at the Zoo",
+  "title_cn": "动物园里的动物朋友",
+  "style": "Upbeat kids pop, cheerful, 120 BPM, catchy chorus, clear pronunciation",
+  "prompt": "Ready-to-paste prompt for the Gemini web app (or Suno/Udio) including style, requirements (exact lyrics, clear vocals, line-level timestamps + total duration), and full sectioned lyrics.",
+  "audio_url": "a3b-u1-vocab-song.mp3",
+  "duration_sec": null,
+  "vocab_coverage": {
+    "total_unit_words": 39,
+    "included_words": 39,
+    "missing_words": []
+  },
+  "lines": [
+    {
+      "id": "l1",
+      "section": "verse",
+      "start": null,
+      "end": null,
+      "en": "Let's go out to the zoo today!",
+      "cn": "今天我们一起出门去动物园吧！",
+      "vocab": ["go", "out", "zoo"]
+    }
+  ]
+}
+```
+- **Lyrics & Vocab Rules:**
+  - **100% Vocab Coverage:** Include every item from `unit_vocabulary` in `*-vocab-guide.json` at least once. Record any skipped words in `vocab_coverage.missing_words`.
+  - **Topic & Tone Fidelity:** Anchor lyrics to the unit's theme and age level (e.g., Grade 3: short, rhythmic lines, 5–9 words per line, simple grammar, upbeat and fun).
+  - **Structure:** `intro` → `verse` → `chorus` → `verse` → `chorus` → `bridge` (optional) → `outro` (typically 20–32 lines, 60–120 seconds).
+  - **Clear Placement:** Avoid packing more than 3–4 target words into one line so pronunciation stays clear and hover targets are easy to tap.
+  - **Bilingual Subtitles:** Provide a natural Chinese translation (`cn`) for every line.
+  - **Exact `vocab` Key Mapping:** Every entry in `line.vocab` must strictly match a `word` field in `*-vocab-guide.json` (use the base form even if the lyric is inflected, e.g., `"pandas"` → `"panda"`).
+- **Workflow (Manual Song Generation):**
+  1. Draft `*-vocab-song.json` with lyrics, `cn`, `style`, `prompt`, and `vocab` mappings (`start`, `end`, and `duration_sec` set to `null`).
+  2. Copy the `prompt` field into the Gemini web app (or Suno/Udio) to generate an upbeat song, then save the audio as `*-vocab-song.mp3` (or update `audio_url`).
+  3. Fill in `start`, `end`, and `duration_sec` (in float seconds) using the timestamps returned by the generator or a local alignment tool.
+  4. Add `"has_vocab_song": true` at the top level of the corresponding `*-vocab-guide.json`. The V2 frontend only shows the `🎵` Vocab Song button when this flag is `true` (or when the matching `vocab-song` practice exists in the unit card).
 ---
 
 1. Update the version badge (see `v2/GEMINI.md`).
