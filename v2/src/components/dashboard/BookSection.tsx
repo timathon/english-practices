@@ -412,7 +412,7 @@ export function BookSection({ tb, units, records, initialUnit, initialPage, show
           if (match) return match[1];
         }
         return 'c-giu-1-10';
-      }))).sort()
+      }))).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
     : []
 
   const [activeCgiuGroup, setActiveCgiuGroup] = useState<string>(() => {
