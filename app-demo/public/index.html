@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antigravity Apps Demo — AI News</title>
+    <style>
+      :root {
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --border: #e5e7eb;
+        --danger: #dc2626;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      .container {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 32px 20px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      }
+      .auth-wrap {
+        max-width: 400px;
+        margin: 64px auto;
+      }
+      h1 { margin: 0 0 8px; font-size: 1.5rem; }
+      .subtitle { color: var(--muted); font-size: 0.92rem; margin: 0 0 20px; }
+      label { display: block; font-size: 0.85rem; font-weight: 600; margin: 12px 0 4px; }
+      input {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.95rem;
+      }
+      button {
+        padding: 10px 16px;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.92rem;
+        font-weight: 600;
+        cursor: pointer;
+        background: var(--primary);
+        color: #fff;
+      }
+      button:hover { background: var(--primary-hover); }
+      button.secondary {
+        background: #eef2f7;
+        color: var(--text);
+      }
+      button.secondary:hover { background: #e2e8f0; }
+      .actions { display: flex; gap: 8px; margin-top: 16px; }
+      .actions button { flex: 1; }
+      .error { color: var(--danger); font-size: 0.88rem; margin-top: 10px; min-height: 1.2em; }
+      .hint { font-size: 0.82rem; color: var(--muted); margin-top: 12px; }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+      }
+      .header-right { display: flex; align-items: center; gap: 8px; }
+      .badge {
+        font-size: 0.82rem;
+        background: #dbeafe;
+        color: #1e40af;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-weight: 600;
+      }
+      .news-meta {
+        font-size: 0.82rem;
+        color: var(--muted);
+        margin-bottom: 14px;
+      }
+      .news-list { display: grid; gap: 12px; }
+      .news-item {
+        display: block;
+        text-decoration: none;
+        color: inherit;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        transition: border-color 0.15s ease;
+      }
+      .news-item:hover { border-color: var(--primary); }
+      .news-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+      .news-sub { font-size: 0.82rem; color: var(--muted); }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="auth-view" class="auth-wrap card hidden">
+        <h1>AI News Demo</h1>
+        <p class="subtitle">Google Cloud: Antigravity Apps + Firestore Auth</p>
+        <form id="auth-form">
+          <label for="username">Username</label>
+          <input id="username" autocomplete="username" required />
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required />
+          <div class="actions">
+            <button type="submit" id="login-btn">Sign In</button>
+          </div>
+          <div id="auth-error" class="error"></div>
+        </form>
+      </div>
+
+      <div id="app-view" class="hidden">
+        <header>
+          <div>
+            <h1>Latest AI News</h1>
+            <div class="news-meta" id="news-meta">Loading…</div>
+          </div>
+          <div class="header-right">
+            <span class="badge" id="user-badge"></span>
+            <button type="button" id="refresh-btn" class="secondary">Refresh</button>
+            <button type="button" id="logout-btn" class="secondary">Sign Out</button>
+          </div>
+        </header>
+        <div id="news-list" class="news-list"></div>
+      </div>
+    </div>
+
+    <script>
+      const authView = document.getElementById('auth-view');
+      const appView = document.getElementById('app-view');
+      const authForm = document.getElementById('auth-form');
+      const authError = document.getElementById('auth-error');
+      const logoutBtn = document.getElementById('logout-btn');
+      const refreshBtn = document.getElementById('refresh-btn');
+      const userBadge = document.getElementById('user-badge');
+      const newsMeta = document.getElementById('news-meta');
+      const newsList = document.getElementById('news-list');
+
+      function showAuth() {
+        authView.classList.remove('hidden');
+        appView.classList.add('hidden');
+      }
+
+      function showApp(user) {
+        userBadge.textContent = user.username;
+        authView.classList.add('hidden');
+        appView.classList.remove('hidden');
+        loadNews(false);
+      }
+
+      async function checkSession() {
+        const res = await fetch('/api/me');
+        const { user } = await res.json();
+        if (user) {
+          showApp(user);
+        } else {
+          showAuth();
+        }
+      }
+
+      async function submitAuth(endpoint) {
+        authError.textContent = '';
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          authError.textContent = data.error || 'Authentication failed.';
+          return;
+        }
+        showApp(data.user);
+      }
+
+      authForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitAuth('/api/login');
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        await fetch('/api/logout', { method: 'POST' });
+        showAuth();
+      });
+
+      refreshBtn.addEventListener('click', () => loadNews(true));
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      async function loadNews(force) {
+        newsMeta.textContent = 'Loading latest AI news…';
+        newsList.innerHTML = '';
+        const res = await fetch(force ? '/api/news?refresh=1' : '/api/news');
+        if (res.status === 401) return showAuth();
+        const data = await res.json();
+        newsMeta.textContent = `Source: ${data.source}${data.cached ? ' (cached)' : ''} • ${data.items.length} stories`;
+        newsList.innerHTML = data.items
+          .map((item) => {
+            const when = item.created_at ? new Date(item.created_at).toLocaleString() : '';
+            return `
+              <a class="news-item" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+                <div class="news-title">${escapeHtml(item.title)}</div>
+                <div class="news-sub">by ${escapeHtml(item.author)} • ${item.points} pts • ${escapeHtml(when)}</div>
+              </a>`;
+          })
+          .join('');
+      }
+
+      checkSession();
+    </script>
+  </body>
+</html>

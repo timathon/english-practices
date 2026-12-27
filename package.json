@@ -19,6 +19,7 @@
   "scripts": {
     "build-v1": "cd v2 && ../node_modules/.bin/vite build --config ../v1/vite.config.ts",
     "dev-v2": "bash scripts/ops/kill-ports.sh && concurrently \"npm run dev -w v2\" \"npm run dev -w v2-api\"",
+    "dev-app-demo": "GOOGLE_CLOUD_PROJECT=pitter-patter-469708 npm run dev --prefix app-demo",
     "dev-z": "concurrently \"npm run dev -w zxt-web\" \"npm run dev -w zxt-api\"",
     "dev-c": "concurrently \"npm run dev -w czg-web\" \"npm run dev -w czg-api\"",
     "dev-w": "concurrently \"npm run dev -w wistake-web\" \"npm run dev -w wistake-api\"",
@@ -29,6 +30,7 @@
     "seed-one": "f() { node scripts/seed_practices.cjs \"$@\" && API_URL=https://epapi.vibequizzing.com node scripts/seed_practices.cjs \"$@\"; }; f",
     "delete-one": "f() { [ -z \"$1\" ] && echo 'Usage: npm run delete-one -- <file_path>' && exit 1; id=$(echo \"$1\" | sed -E 's|^\\./||; s|^v2-data/||; s|\\.json$||; s|/|_|g'); echo \"Deleting practice id: $id\"; (cd v2-api && npx wrangler d1 execute english-practices-db --local --command \"DELETE FROM practice WHERE id = '$id';\" && npx wrangler d1 execute english-practices-db --remote --yes --command \"DELETE FROM practice WHERE id = '$id';\" && npx wrangler kv key delete --binding V2_CACHE_KV --local practices_catalog && npx wrangler kv key delete --binding V2_CACHE_KV --remote practices_catalog); }; f",
     "deploy-v2": "cd v2 && ../node_modules/.bin/vite build && cp public/favicon-prod.ico dist/favicon.ico && ../node_modules/.bin/wrangler pages deploy dist --project-name=english-practices-v2",
+    "deploy-app-demo": "cd app-demo && gcloud run deploy app-demo --source . --project pitter-patter-469708 --region us-central1 --allow-unauthenticated",
     "deploy-z": "npm run deploy -w zxt-web",
     "deploy-tts-api": "npm run deploy -w tts-api",
     "deploy-tts-web": "npm run deploy -w tts-web",
