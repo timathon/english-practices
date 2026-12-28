@@ -21,6 +21,7 @@ interface TeacherAssignmentsPublishTabProps {
   isAssignmentsLoading: boolean;
   onPublishAssignment: (e: React.FormEvent) => void;
   onPreviewAssignment: (asgn: any) => void;
+  onDeleteAssignment?: (assignmentId: string) => void;
 }
 
 export const TeacherAssignmentsPublishTab: React.FC<TeacherAssignmentsPublishTabProps> = ({
@@ -43,8 +44,27 @@ export const TeacherAssignmentsPublishTab: React.FC<TeacherAssignmentsPublishTab
   isAssignmentsLoading,
   onPublishAssignment,
   onPreviewAssignment,
+  onDeleteAssignment,
 }) => {
   const [availableIdiomGroups, setAvailableIdiomGroups] = useState<IdiomGroup[]>(() => apiService.getLocalIdiomGroups());
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await apiService.deleteAssignment(deleteTarget.id);
+      if (onDeleteAssignment) {
+        onDeleteAssignment(deleteTarget.id);
+      }
+      setDeleteTarget(null);
+    } catch (err: any) {
+      alert(err?.message || '删除作业失败，请稍后重试。');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   useEffect(() => {
     apiService.getIdiomGroups().then(groups => {
@@ -311,35 +331,184 @@ export const TeacherAssignmentsPublishTab: React.FC<TeacherAssignmentsPublishTab
           <div className="py-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
             【{selectedClass}】暂无已发布作业
           </div>
-        ) : (
-          <div className="space-y-3 max-h-[350px] overflow-y-auto">
-            {assignments.map((asgn: any) => (
-              <div
-                key={asgn.id}
-                onClick={() => onPreviewAssignment(asgn)}
-                className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 hover:border-indigo-300 transition cursor-pointer space-y-1 text-xs group"
-                title="点击预览此份已发布作业的学生答题体验"
-              >
-                <div className="flex justify-between items-center font-bold text-ink">
-                  <span className="flex items-center gap-1.5 font-serif text-sm">
-                    《{asgn.poemTitle}》
-                    <span className="text-[10px] px-1.5 py-0.5 bg-indigo-50 text-indigo-600 font-sans font-normal border border-indigo-200 rounded opacity-0 group-hover:opacity-100 transition">
-                      👁 预览体验
-                    </span>
-                  </span>
-                  <span className="text-blue-600 font-sans">截止: {asgn.dueDate}</span>
+        ) : (() => {
+          const isAssignmentExpired = (dueDate?: string): boolean => {
+            if (!dueDate) return false;
+            const parsed = new Date(`${dueDate.replace(/\//g, '-')}T23:59:59.999`);
+            if (Number.isNaN(parsed.getTime())) return false;
+            return parsed.getTime() < Date.now();
+          };
+          const canDeleteAssignment = (asgn: any): boolean => {
+            const rawStart = asgn.startDate;
+            if (!rawStart) return false;
+            const startTime = new Date(rawStart.replace(/\//g, '-')).getTime();
+            if (Number.isNaN(startTime)) return false;
+            // Enabled only if current time is at least 5 minutes before start datetime
+            return Date.now() <= startTime - 5 * 60 * 1000;
+          };
+          const formatDateTimeDisplay = (val?: string): string => {
+            if (!val) return '-';
+            const d = new Date(val.replace(/\//g, '-'));
+            if (!Number.isNaN(d.getTime())) {
+              const year = d.getFullYear();
+              const month = String(d.getMonth() + 1).padStart(2, '0');
+              const day = String(d.getDate()).padStart(2, '0');
+              const hours = String(d.getHours()).padStart(2, '0');
+              const minutes = String(d.getMinutes()).padStart(2, '0');
+              return `${year}-${month}-${day} ${hours}:${minutes}`;
+            }
+            return val.replace('T', ' ').slice(0, 16);
+          };
+          const activeAssignments = assignments.filter((a: any) => !isAssignmentExpired(a.dueDate));
+          const expiredAssignments = assignments.filter((a: any) => isAssignmentExpired(a.dueDate));
+
+          return (
+            <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
+              {activeAssignments.length === 0 ? (
+                <div className="py-5 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  当前暂无进行中的作业
                 </div>
-                <p className="text-slate-600 leading-relaxed">{asgn.requirement}</p>
-                {asgn.questionIds && asgn.questionIds.length > 0 && (
-                  <div className="pt-1 text-[10px] font-bold text-slate-400">
-                    包含 {asgn.questionIds.length} 道精选题目
+              ) : (
+                <div className="space-y-3">
+                  {activeAssignments.map((asgn: any) => {
+                    const deletable = canDeleteAssignment(asgn);
+                    return (
+                    <div
+                      key={asgn.id}
+                      onClick={() => onPreviewAssignment(asgn)}
+                      className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 hover:border-indigo-300 transition cursor-pointer space-y-1 text-xs group"
+                      title="点击预览此份已发布作业的学生答题体验"
+                    >
+                      <div className="flex justify-between items-start gap-2 font-bold text-ink">
+                        <span className="flex items-center gap-1.5 font-serif text-sm">
+                          《{asgn.poemTitle}》
+                          <span className="text-[10px] px-1.5 py-0.5 bg-indigo-50 text-indigo-600 font-sans font-normal border border-indigo-200 rounded opacity-0 group-hover:opacity-100 transition">
+                            👁 预览体验
+                          </span>
+                        </span>
+                        <div className="text-right font-sans text-[11px] leading-snug flex-shrink-0">
+                          {asgn.createdAt && (
+                            <div className="text-slate-400">发布: {formatDateTimeDisplay(asgn.createdAt)}</div>
+                          )}
+                          <div className="text-emerald-600">开始: {formatDateTimeDisplay(asgn.startDate)}</div>
+                          <div className="text-blue-600">截止: {formatDateTimeDisplay(asgn.dueDate)}</div>
+                        </div>
+                      </div>
+                      <p className="text-slate-600 leading-relaxed">{asgn.requirement}</p>
+                      <div className="pt-1 flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-bold text-slate-400">
+                          {asgn.questionIds && asgn.questionIds.length > 0 ? `包含 ${asgn.questionIds.length} 道精选题目` : ''}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!deletable}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!deletable) return;
+                            setDeleteTarget(asgn);
+                          }}
+                          title={deletable ? '删除此作业' : '距开始时间不足5分钟或已开始，无法删除'}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                            deletable
+                              ? 'bg-red-50 hover:bg-red-100 text-red-600 border-red-200 cursor-pointer'
+                              : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-70'
+                          }`}
+                        >
+                          🗑 删除
+                        </button>
+                      </div>
+                    </div>
+                  );
+                  })}
+                </div>
+              )}
+
+              {expiredAssignments.length > 0 && (
+                <details className="group/expired">
+                  <summary className="list-none flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-600 text-xs font-bold cursor-pointer select-none">
+                    <span className="flex items-center gap-2">
+                      <span>⌛</span>
+                      <span>已截止</span>
+                      <span className="text-[11px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-semibold">
+                        {expiredAssignments.length}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-slate-400 group-open/expired:rotate-180 transition-transform">▼</span>
+                  </summary>
+                  <div className="space-y-2.5 mt-2.5">
+                    {expiredAssignments.map((asgn: any) => (
+                      <div
+                        key={asgn.id}
+                        onClick={() => onPreviewAssignment(asgn)}
+                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100 transition cursor-pointer space-y-1 text-xs group opacity-80"
+                        title="点击预览此份已截止作业的学生答题体验"
+                      >
+                        <div className="flex justify-between items-center font-bold text-slate-500">
+                          <span className="flex items-center gap-1.5 font-serif text-sm">
+                            《{asgn.poemTitle}》
+                            <span className="text-[10px] px-1.5 py-0.5 bg-slate-200 text-slate-600 font-sans font-semibold rounded">
+                              已截止
+                            </span>
+                            <span className="text-[10px] px-1.5 py-0.5 bg-indigo-50 text-indigo-600 font-sans font-normal border border-indigo-200 rounded opacity-0 group-hover:opacity-100 transition">
+                              👁 预览体验
+                            </span>
+                          </span>
+                          <span className="text-slate-400 font-sans line-through">截止: {asgn.dueDate}</span>
+                        </div>
+                        <p className="text-slate-500 leading-relaxed">{asgn.requirement}</p>
+                        {asgn.questionIds && asgn.questionIds.length > 0 && (
+                          <div className="pt-1 text-[10px] font-bold text-slate-400">
+                            包含 {asgn.questionIds.length} 道精选题目
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+                </details>
+              )}
+            </div>
+          );
+        })()}
       </div>
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+            <div className="flex items-center gap-2 text-red-600 font-bold text-base">
+              <span>🗑</span>
+              <span>确认删除作业</span>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              确定要删除【{selectedClass}】的作业 <span className="font-bold text-slate-800">《{deleteTarget.poemTitle}》</span> 吗？删除后将无法恢复。
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl disabled:opacity-50 cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-500 rounded-xl disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              >
+                {isDeleting ? (
+                  <>
+                    <span className="animate-spin inline-block w-3 h-3 border-2 border-white/40 border-t-white rounded-full" />
+                    删除中...
+                  </>
+                ) : (
+                  '确认删除'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

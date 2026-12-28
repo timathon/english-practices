@@ -18,6 +18,7 @@ interface QuizModalFooterProps {
   onNext: () => void;
   onAdvanceNext: () => void;
   onVerify: () => void;
+  onRetryCurrent?: () => void;
 }
 
 export const QuizModalFooter: React.FC<QuizModalFooterProps> = ({
@@ -37,6 +38,7 @@ export const QuizModalFooter: React.FC<QuizModalFooterProps> = ({
   onNext,
   onAdvanceNext,
   onVerify,
+  onRetryCurrent,
 }) => {
   const isPreviewMode = !!(onToggleSelectQuestion || onConfirmPublish || isPurePreview);
   const isNextDisabled = currentIndex === currentRoundQuestions.length - 1 || (!isPreviewMode && feedback === null);
@@ -81,19 +83,31 @@ export const QuizModalFooter: React.FC<QuizModalFooterProps> = ({
           )}
         </div>
 
-        <button
-          onClick={onVerify}
-          disabled={isSubmitDisabled}
-          className={`px-6 py-2.5 font-bold text-xs rounded-xl transition ${
-            feedback !== null
-              ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-              : !hasSelection
-                ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none opacity-60'
-                : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-200 cursor-pointer active:scale-95'
-          }`}
-        >
-          {feedback !== null ? '✓ 已检查答案' : '✅ 检查答案'}
-        </button>
+        <div className="flex items-center gap-2">
+          {isPreviewMode && feedback !== null && !feedback.isCorrect && onRetryCurrent && (
+            <button
+              type="button"
+              onClick={onRetryCurrent}
+              title="学生正式作答时不会看到此“再试一次”按钮"
+              className="px-4 py-2.5 font-bold text-xs rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 transition cursor-pointer active:scale-95"
+            >
+              🔄 再试一次
+            </button>
+          )}
+          <button
+            onClick={onVerify}
+            disabled={isSubmitDisabled}
+            className={`px-6 py-2.5 font-bold text-xs rounded-xl transition ${
+              feedback !== null
+                ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                : !hasSelection
+                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none opacity-60'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-200 cursor-pointer active:scale-95'
+            }`}
+          >
+            {feedback !== null ? '✓ 已检查答案' : '✅ 检查答案'}
+          </button>
+        </div>
       </div>
 
       {onConfirmPublish && (

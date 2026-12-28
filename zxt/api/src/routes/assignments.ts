@@ -18,6 +18,7 @@ assignments.get('/api/assignments', async (c) => {
     class_name: string;
     poem_id: number;
     poem_title: string;
+    start_date?: string;
     due_date: string;
     status: string;
     requirement: string;
@@ -30,6 +31,7 @@ assignments.get('/api/assignments', async (c) => {
     className: r.class_name,
     poemId: r.poem_id,
     poemTitle: r.poem_title,
+    startDate: r.start_date || null,
     dueDate: r.due_date,
     status: r.status,
     requirement: r.requirement,
@@ -43,7 +45,7 @@ assignments.get('/api/assignments', async (c) => {
 // Create Assignment (Teacher / Admin)
 assignments.post('/api/assignments', authGuard, requireRole('teacher', 'admin'), async (c) => {
   try {
-    const { className = '三年级A班', poemId, poemTitle, dueDate, requirement, questionIds } = await c.req.json();
+    const { className = '三年级A班', poemId, poemTitle, startDate, dueDate, requirement, questionIds } = await c.req.json();
     const db = c.env.zxt_poems_db;
     await initDB(db);
 
@@ -52,8 +54,8 @@ assignments.post('/api/assignments', authGuard, requireRole('teacher', 'admin'),
     const questionIdsJson = JSON.stringify(questionIds || []);
 
     await db.prepare(
-      'INSERT INTO assignments (id, class_name, poem_id, poem_title, due_date, status, requirement, question_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).bind(asgnId, className, poemId, poemTitle, dueDate, '待完成', requirement, questionIdsJson, createdAt).run();
+      'INSERT INTO assignments (id, class_name, poem_id, poem_title, start_date, due_date, status, requirement, question_ids, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(asgnId, className, poemId, poemTitle, startDate || null, dueDate, '待完成', requirement, questionIdsJson, createdAt).run();
 
     return c.json({
       success: true,
@@ -62,6 +64,7 @@ assignments.post('/api/assignments', authGuard, requireRole('teacher', 'admin'),
         className,
         poemId,
         poemTitle,
+        startDate: startDate || null,
         dueDate,
         status: '待完成',
         requirement,
@@ -98,6 +101,19 @@ assignments.delete('/api/assignments/clear', authGuard, requireRole('admin'), as
     return c.json({ success: true, message: 'All assignment records cleared from DB' });
   } catch (err: any) {
     return c.json({ error: err.message || 'Failed to clear assignments' }, 500);
+  }
+});
+
+// Delete a single assignment by ID (Teacher / Admin)
+assignments.delete('/api/assignments/:id', authGuard, requireRole('teacher', 'admin'), async (c) => {
+  try {
+    const id = c.req.param('id');
+    const db = c.env.zxt_poems_db;
+    await initDB(db);
+    await db.prepare('DELETE FROM assignments WHERE id = ?').bind(id).run();
+    return c.json({ success: true, id });
+  } catch (err: any) {
+    return c.json({ error: err.message || 'Failed to delete assignment' }, 500);
   }
 });
 

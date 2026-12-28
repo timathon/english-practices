@@ -16,6 +16,7 @@ interface TeacherScheduleModalProps {
   onClose: () => void;
   onBackToPreview?: () => void;
   onConfirmPublish: () => void;
+  isPublishing?: boolean;
 }
 
 export const TeacherScheduleModal: React.FC<TeacherScheduleModalProps> = ({
@@ -32,7 +33,8 @@ export const TeacherScheduleModal: React.FC<TeacherScheduleModalProps> = ({
   onSetNewAsgnReq,
   onClose,
   onBackToPreview,
-  onConfirmPublish
+  onConfirmPublish,
+  isPublishing = false
 }) => {
   const formatDateTimeLocal = (d: Date) => {
     const year = d.getFullYear();
@@ -146,20 +148,41 @@ export const TeacherScheduleModal: React.FC<TeacherScheduleModalProps> = ({
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
+            disabled={isPublishing}
             onClick={onBackToPreview || onClose}
-            className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
+            className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             返回预览
           </button>
           <button
             type="button"
+            disabled={isPublishing}
             onClick={onConfirmPublish}
-            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-lg transition transform active:scale-95 flex items-center gap-1.5 cursor-pointer"
+            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-400 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow-lg transition transform active:scale-95 flex items-center gap-1.5 cursor-pointer"
           >
-            🚀 确认发布作业
+            {isPublishing ? (
+              <>
+                <span className="animate-spin inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full" />
+                正在发布...
+              </>
+            ) : (
+              '🚀 确认发布作业'
+            )}
           </button>
         </div>
       </div>
+
+      {isPublishing && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 px-6 py-5 flex items-center gap-3.5">
+            <span className="animate-spin inline-block w-6 h-6 border-[3px] border-emerald-200 border-t-emerald-600 rounded-full flex-shrink-0" />
+            <div>
+              <div className="text-sm font-bold text-slate-800">正在发布作业...</div>
+              <div className="text-xs text-slate-500 mt-0.5">请稍候，正在同步到云端数据库</div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

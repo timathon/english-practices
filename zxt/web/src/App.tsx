@@ -46,34 +46,42 @@ export const App: React.FC = () => {
       // 1. Check Idiom Changes
       const idiomDiff = await apiService.checkRemoteIdiomChanges();
       if (idiomDiff.hasChanges) {
-        setDataChangeNotification({
-          type: 'idioms',
-          title: '成语接龙题库更新',
-          message: '云端成语接龙题库有更新内容（包括新增题目与题型）。点击确认后将同步并写入本地 IndexedDB 离线缓存。',
-          diffSummary: idiomDiff.diffSummary,
-          onApply: async () => {
-            await apiService.applyRemoteIdiomGroups(idiomDiff.remoteGroups);
-            setDataChangeNotification(null);
-          },
-          onDismiss: () => setDataChangeNotification(null)
-        });
-        return;
+        if (!existing) {
+          await apiService.applyRemoteIdiomGroups(idiomDiff.remoteGroups);
+        } else {
+          setDataChangeNotification({
+            type: 'idioms',
+            title: '成语接龙题库更新',
+            message: '云端成语接龙题库有更新内容（包括新增题目与题型）。点击确认后将同步并写入本地 IndexedDB 离线缓存。',
+            diffSummary: idiomDiff.diffSummary,
+            onApply: async () => {
+              await apiService.applyRemoteIdiomGroups(idiomDiff.remoteGroups);
+              setDataChangeNotification(null);
+            },
+            onDismiss: () => setDataChangeNotification(null)
+          });
+          return;
+        }
       }
 
       // 2. Check Poem Changes
       const poemDiff = await apiService.checkRemotePoemChanges();
       if (poemDiff.hasChanges) {
-        setDataChangeNotification({
-          type: 'poems',
-          title: '白莲阁古诗题库更新',
-          message: '云端古诗题库有更新内容（包括诗句题目与解析）。点击确认后将同步并写入本地 IndexedDB 离线缓存。',
-          diffSummary: poemDiff.diffSummary,
-          onApply: async () => {
-            await apiService.applyRemotePoems(poemDiff.remotePoems);
-            setDataChangeNotification(null);
-          },
-          onDismiss: () => setDataChangeNotification(null)
-        });
+        if (!existing) {
+          await apiService.applyRemotePoems(poemDiff.remotePoems);
+        } else {
+          setDataChangeNotification({
+            type: 'poems',
+            title: '白莲阁古诗题库更新',
+            message: '云端古诗题库有更新内容（包括诗句题目与解析）。点击确认后将同步并写入本地 IndexedDB 离线缓存。',
+            diffSummary: poemDiff.diffSummary,
+            onApply: async () => {
+              await apiService.applyRemotePoems(poemDiff.remotePoems);
+              setDataChangeNotification(null);
+            },
+            onDismiss: () => setDataChangeNotification(null)
+          });
+        }
       }
     };
 

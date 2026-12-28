@@ -54,6 +54,7 @@ export const apiService = {
   // Assignments
   getAssignments: assignmentsService.getAssignments.bind(assignmentsService),
   createAssignment: assignmentsService.createAssignment.bind(assignmentsService),
+  deleteAssignment: assignmentsService.deleteAssignment.bind(assignmentsService),
   markAssignmentCompletedBackend: assignmentsService.markAssignmentCompletedBackend.bind(assignmentsService),
   markAssignmentCompleted: assignmentsService.markAssignmentCompleted.bind(assignmentsService),
 

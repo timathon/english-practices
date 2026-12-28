@@ -699,6 +699,9 @@ export const StudentQuizPreviewModal: React.FC<{
             onNext={() => setCurrentIndex(i => Math.min(currentRoundQuestions.length - 1, i + 1))}
             onAdvanceNext={handleAdvanceNext}
             onVerify={handleVerify}
+            onRetryCurrent={() => {
+              setFeedback(null);
+            }}
           />
         )}
       </div>

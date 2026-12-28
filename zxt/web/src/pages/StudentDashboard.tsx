@@ -44,6 +44,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeView, 
     poemTitle: string;
     questions: (PoemQuestion | IdiomQuestion)[];
     assignmentId?: string;
+    isExpired?: boolean;
   } | null>(null);
 
   // Modals state
@@ -258,7 +259,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeView, 
           user={user}
           assignments={assignments}
           quizHistory={quizHistory}
-          onStartQuiz={(title: string, questions: (PoemQuestion | IdiomQuestion)[], asgnId?: string) => {
+          onStartQuiz={(title: string, questions: (PoemQuestion | IdiomQuestion)[], asgnId?: string, isExpired?: boolean) => {
+            if (isExpired && !window.confirm('该作业已截止，仍可继续复习查看，但本次成绩与积分不会被记录。是否继续？')) {
+              return;
+            }
             let finalQuestions = questions;
             if (!finalQuestions || finalQuestions.length === 0) {
               const asgn = assignments.find((a: any) => a.id === asgnId);
@@ -296,7 +300,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeView, 
               return;
             }
 
-            setActiveStudentQuiz({ poemTitle: title, questions: finalQuestions, assignmentId: asgnId });
+            setActiveStudentQuiz({ poemTitle: title, questions: finalQuestions, assignmentId: asgnId, isExpired });
           }}
         />
       )}
@@ -383,6 +387,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeView, 
             const quizInfo = activeStudentQuiz;
             setActiveStudentQuiz(null);
             if (res && res.completed) {
+              if (quizInfo.isExpired) {
+                alert('本次为已截止作业复习，成绩与积分不会被记录。');
+                return;
+              }
               const finalScore = res.score !== undefined ? res.score : 100;
               const studentId = user?.id || 'usr_stu_001';
 

@@ -83,9 +83,14 @@ export const assignmentsService = {
           if (data && data.assignment) {
             createdAsgn = data.assignment;
           }
+        } else {
+          const errText = await res.text().catch(() => '');
+          console.error(`POST /api/assignments failed (${res.status}):`, errText);
+          throw new Error(`发布作业失败 (${res.status})${errText ? `: ${errText}` : ''}`);
         }
       } catch (err) {
-        console.warn('Failed to create assignment on backend:', err);
+        console.error('Failed to create assignment on backend:', err);
+        throw err;
       }
     }
 
@@ -100,6 +105,27 @@ export const assignmentsService = {
     localStorage.setItem('zxt_assignments', JSON.stringify(all));
 
     return createdAsgn;
+  },
+
+  async deleteAssignment(assignmentId: string): Promise<void> {
+    if (USE_BACKEND) {
+      const res = await fetch(`${API_BASE_URL}/api/assignments/${encodeURIComponent(assignmentId)}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders()
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`删除作业失败 (${res.status})${errText ? `: ${errText}` : ''}`);
+      }
+    }
+
+    const stored = localStorage.getItem('zxt_assignments');
+    if (stored) {
+      try {
+        const all: any[] = JSON.parse(stored);
+        localStorage.setItem('zxt_assignments', JSON.stringify(all.filter((a: any) => a.id !== assignmentId)));
+      } catch (_) {}
+    }
   },
 
   async markAssignmentCompletedBackend(asgnId: string, score: number = 100) {

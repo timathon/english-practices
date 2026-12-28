@@ -61,6 +61,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
   // Assignment form state
   const [newAsgnPoemId, setNewAsgnPoemId] = useState<number>(1);
   const [newAsgnIdiomGroupId, setNewAsgnIdiomGroupId] = useState<number>(1);
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [isImmediateStart, setIsImmediateStart] = useState<boolean>(false);
   const [newAsgnStartDate, setNewAsgnStartDate] = useState<string>(getDefaultStartDateTime);
   const [newAsgnDueDate, setNewAsgnDueDate] = useState<string>(getDefaultDueDateTime);
@@ -254,36 +255,46 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
   };
 
   const handleFinalPublishAssignment = async () => {
-    if (!publishingPoem) return;
+    if (!publishingPoem || isPublishing) return;
     if (selectedQuestionIds.length === 0) {
       alert('请至少勾选 1 道题目后再发布作业！');
       return;
     }
-    await apiService.createAssignment({
-      className: selectedClass,
-      poemId: publishingPoem.id,
-      poemTitle: publishingPoem.title,
-      startDate: newAsgnStartDate,
-      dueDate: newAsgnDueDate,
-      requirement: newAsgnReq,
-      questionIds: selectedQuestionIds,
-      createdTeacherId: user?.id || 'usr_tea_001',
-    });
+    setIsPublishing(true);
+    try {
+      const createdAsgn = await apiService.createAssignment({
+        className: selectedClass,
+        poemId: publishingPoem.id,
+        poemTitle: publishingPoem.title,
+        startDate: newAsgnStartDate,
+        dueDate: newAsgnDueDate,
+        requirement: newAsgnReq,
+        questionIds: selectedQuestionIds,
+        createdTeacherId: user?.id || 'usr_tea_001',
+      });
 
-    const successInfo = {
-      className: selectedClass,
-      poemTitle: publishingPoem.title,
-      questionCount: selectedQuestionIds.length,
-      startDate: newAsgnStartDate,
-      dueDate: newAsgnDueDate,
-      requirement: newAsgnReq,
-    };
+      if (createdAsgn) {
+        setAssignments(prev => [createdAsgn, ...prev.filter(a => a.id !== createdAsgn.id)]);
+      }
 
-    setTeacherMsg(`成功向【${selectedClass}】发布《${publishingPoem.title}》作业（已精选 ${selectedQuestionIds.length} 道题目）！`);
-    setShowScheduleModal(false);
-    setPublishingPoem(null);
-    setPublishSuccessData(successInfo);
-    await loadTeacherData();
+      const successInfo = {
+        className: selectedClass,
+        poemTitle: publishingPoem.title,
+        questionCount: selectedQuestionIds.length,
+        startDate: newAsgnStartDate,
+        dueDate: newAsgnDueDate,
+        requirement: newAsgnReq,
+      };
+
+      setTeacherMsg(`成功向【${selectedClass}】发布《${publishingPoem.title}》作业（已精选 ${selectedQuestionIds.length} 道题目）！`);
+      setShowScheduleModal(false);
+      setPublishingPoem(null);
+      setPublishSuccessData(successInfo);
+    } catch (err: any) {
+      alert(err?.message || '发布作业失败，请检查登录状态或网络后重试。');
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   const handleToggleLearnt = async (poemId: number) => {
@@ -461,6 +472,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
             assignments={assignments}
             isAssignmentsLoading={isAssignmentsLoading}
             onPublishAssignment={handlePublishAssignment}
+            onDeleteAssignment={(assignmentId) => {
+              setAssignments(prev => prev.filter(a => a.id !== assignmentId));
+            }}
             onPreviewAssignment={(asgn) => {
               // 1. Check if it's an idiom group
               const idiomGroups = apiService.getLocalIdiomGroups();
@@ -561,6 +575,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ user }) => {
             setPreviewStartIndex(0);
           }}
           onConfirmPublish={handleFinalPublishAssignment}
+          isPublishing={isPublishing}
         />
       )}
 

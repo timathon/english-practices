@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PoemQuestion, IdiomQuestion } from '../../services/api';
 
 interface ZhengTangProps {
   user: any;
   assignments: any[];
   quizHistory?: any[];
-  onStartQuiz: (title: string, questions: (PoemQuestion | IdiomQuestion)[], assignmentId?: string) => void;
+  onStartQuiz: (title: string, questions: (PoemQuestion | IdiomQuestion)[], assignmentId?: string, isExpired?: boolean) => void;
 }
 
 export const ZhengTang: React.FC<ZhengTangProps> = ({
@@ -15,6 +15,27 @@ export const ZhengTang: React.FC<ZhengTangProps> = ({
   onStartQuiz,
 }) => {
   const [selectedSubject, setSelectedSubject] = useState<'all' | 'chinese' | 'math' | 'english'>('all');
+  const [nowTs, setNowTs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const formatCountdown = (startDate?: string): string => {
+    if (!startDate) return '';
+    const target = new Date(startDate.replace(/\//g, '-')).getTime();
+    if (Number.isNaN(target)) return '';
+    const diffSec = Math.max(0, Math.floor((target - nowTs) / 1000));
+    const days = Math.floor(diffSec / 86400);
+    const hours = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return days > 0
+      ? `${days}天 ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+      : `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+  };
 
   const todayStr = new Date().toLocaleDateString('zh-CN');
 
@@ -74,8 +95,29 @@ export const ZhengTang: React.FC<ZhengTangProps> = ({
     };
   };
 
-  const pendingAssignments = assignments.filter(a => a.status !== '已打卡');
-  const doneAssignments = assignments.filter(a => a.status === '已打卡');
+  const [showActive, setShowActive] = useState(true);
+  const [showUpcoming, setShowUpcoming] = useState(false);
+  const [showExpired, setShowExpired] = useState(false);
+
+  const isAssignmentExpired = (dueDate?: string): boolean => {
+    if (!dueDate) return false;
+    const parsed = new Date(`${dueDate.replace(/\//g, '-')}T23:59:59.999`);
+    if (Number.isNaN(parsed.getTime())) return false;
+    return parsed.getTime() < Date.now();
+  };
+
+  const isAssignmentUpcoming = (startDate?: string): boolean => {
+    if (!startDate) return false;
+    const parsed = new Date(startDate.replace(/\//g, '-'));
+    if (Number.isNaN(parsed.getTime())) return false;
+    return parsed.getTime() > nowTs;
+  };
+
+  const expiredAssignments = assignments.filter(a => isAssignmentExpired(a.dueDate));
+  const upcomingAssignments = assignments.filter(a => !isAssignmentExpired(a.dueDate) && isAssignmentUpcoming(a.startDate));
+  const activeAssignments = assignments.filter(a => !isAssignmentExpired(a.dueDate) && !isAssignmentUpcoming(a.startDate));
+  const pendingAssignments = activeAssignments.filter(a => a.status !== '已打卡');
+  const doneAssignments = activeAssignments.filter(a => a.status === '已打卡');
 
   const tabs = [
     { id: 'all',     label: '全部锦囊',     emoji: '📚', count: pendingAssignments.length },
@@ -179,72 +221,218 @@ export const ZhengTang: React.FC<ZhengTangProps> = ({
             </span>
           </div>
 
-          {assignments.length === 0 ? (
-            <div className="text-center py-10 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60">
-              <div className="text-3xl mb-2">🎉</div>
-              <div className="text-slate-500 text-sm font-medium">所有作业已完成，继续完成下方学科锦囊修业！</div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {assignments.map((asgn) => {
-                const done = asgn.status === '已打卡';
-                const attemptsUsed = getTodayAttemptsUsed(asgn);
-                const isMaxAttempts = attemptsUsed >= 3;
+          {/* 进行中 (open by default) */}
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowActive(prev => !prev)}
+              className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100/80 border border-blue-200 text-blue-700 text-sm font-bold transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span>🚀</span>
+                <span>进行中</span>
+                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-semibold">
+                  {activeAssignments.length}
+                </span>
+              </span>
+              <span className="text-xs text-blue-500">{showActive ? '收起 ▲' : '展开 ▼'}</span>
+            </button>
 
-                return (
-                  <div
-                    key={asgn.id}
-                    className={`relative rounded-2xl p-5 flex flex-col gap-3 shadow-sm border transition-all duration-200 overflow-hidden ${
-                      done
-                        ? 'bg-emerald-50 border-emerald-200'
-                        : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md'
-                    }`}
-                  >
-                    {/* Accent stripe */}
-                    <div className={`absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl ${done ? 'bg-emerald-400' : 'bg-blue-500'}`} />
+            {showActive && (
+              activeAssignments.length === 0 ? (
+                <div className="text-center py-8 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60">
+                  <div className="text-3xl mb-2">🎉</div>
+                  <div className="text-slate-500 text-sm font-medium">当前暂无进行中的作业，继续完成下方学科锦囊修业！</div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {activeAssignments.map((asgn) => {
+                    const done = asgn.status === '已打卡';
+                    const attemptsUsed = getTodayAttemptsUsed(asgn);
+                    const isMaxAttempts = attemptsUsed >= 3;
 
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>
-                            {asgn.subject || '语文'}
-                          </span>
-                          {done && <span className="text-[11px] bg-emerald-500 text-white px-2 py-0.5 rounded-full font-bold">✓ 已完成</span>}
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                            isMaxAttempts
-                              ? 'bg-amber-100 text-amber-800 border-amber-300'
-                              : attemptsUsed > 0
-                              ? 'bg-blue-100 text-blue-800 border-blue-200'
-                              : 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}>
-                            🎯 今日次数: {attemptsUsed} / 3
-                          </span>
+                    return (
+                      <div
+                        key={asgn.id}
+                        className={`relative rounded-2xl p-5 flex flex-col gap-3 shadow-sm border transition-all duration-200 overflow-hidden ${
+                          done
+                            ? 'bg-emerald-50 border-emerald-200'
+                            : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md'
+                        }`}
+                      >
+                        {/* Accent stripe */}
+                        <div className={`absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl ${done ? 'bg-emerald-400' : 'bg-blue-500'}`} />
+
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>
+                                {asgn.subject || '语文'}
+                              </span>
+                              {done && <span className="text-[11px] bg-emerald-500 text-white px-2 py-0.5 rounded-full font-bold">✓ 已完成</span>}
+                              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                                isMaxAttempts
+                                  ? 'bg-amber-100 text-amber-800 border-amber-300'
+                                  : attemptsUsed > 0
+                                  ? 'bg-blue-100 text-blue-800 border-blue-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}>
+                                🎯 今日次数: {attemptsUsed} / 3
+                              </span>
+                            </div>
+                            <h3 className="font-bold text-slate-800 text-base leading-tight">{asgn.poemTitle || '堂课作业'}</h3>
+                            {asgn.requirements && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{asgn.requirements}</p>}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-[10px] text-slate-400">截止日期</div>
+                            <div className="text-xs font-semibold text-slate-600">{asgn.dueDate}</div>
+                          </div>
                         </div>
-                        <h3 className="font-bold text-slate-800 text-base leading-tight">{asgn.poemTitle || '堂课作业'}</h3>
-                        {asgn.requirements && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{asgn.requirements}</p>}
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <div className="text-[10px] text-slate-400">截止日期</div>
-                        <div className="text-xs font-semibold text-slate-600">{asgn.dueDate}</div>
-                      </div>
-                    </div>
 
-                    <button
-                      disabled={isMaxAttempts}
-                      onClick={() => onStartQuiz(asgn.poemTitle, asgn.questions || [], asgn.id)}
-                      className={`w-full py-2.5 rounded-xl text-sm font-bold transition-all duration-200 ${
-                        isMaxAttempts
-                          ? 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed opacity-80'
-                          : done
-                          ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300/60 shadow-sm hover:shadow hover:-translate-y-0.5 cursor-pointer'
-                          : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer'
-                      }`}
+                        <button
+                          disabled={isMaxAttempts}
+                          onClick={() => onStartQuiz(asgn.poemTitle, asgn.questions || [], asgn.id, false)}
+                          className={`w-full py-2.5 rounded-xl text-sm font-bold transition-all duration-200 ${
+                            isMaxAttempts
+                              ? 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed opacity-80'
+                              : done
+                              ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300/60 shadow-sm hover:shadow hover:-translate-y-0.5 cursor-pointer'
+                              : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-blue-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer'
+                          }`}
+                        >
+                          {isMaxAttempts ? '🚫 今日打卡已达上限' : done ? '🔄 再练一次' : '🚀 立即开启修业锦囊'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            )}
+          </div>
+
+          {/* 未开始 (folded by default) */}
+          {upcomingAssignments.length > 0 && (
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => setShowUpcoming(prev => !prev)}
+                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-amber-700 text-sm font-bold transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <span>⏳</span>
+                  <span>未开始</span>
+                  <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-semibold">
+                    {upcomingAssignments.length}
+                  </span>
+                  <span className="text-xs font-normal text-amber-600/80">未到开始时间，暂不可答题</span>
+                </span>
+                <span className="text-xs text-amber-500">{showUpcoming ? '收起 ▲' : '展开 ▼'}</span>
+              </button>
+
+              {showUpcoming && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                  {upcomingAssignments.map((asgn) => (
+                    <div
+                      key={asgn.id}
+                      className="relative rounded-2xl p-5 flex flex-col gap-3 shadow-sm border border-amber-200 bg-amber-50/40 overflow-hidden"
                     >
-                      {isMaxAttempts ? '🚫 今日打卡已达上限' : done ? '🔄 再练一次' : '🚀 立即开启修业锦囊'}
-                    </button>
-                  </div>
-                );
-              })}
+                      <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl bg-amber-400" />
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                              {asgn.subject || '语文'}
+                            </span>
+                            <span className="text-[11px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-bold">
+                              未开始
+                            </span>
+                          </div>
+                          <h3 className="font-bold text-slate-700 text-base leading-tight">{asgn.poemTitle || '堂课作业'}</h3>
+                          {asgn.requirements && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{asgn.requirements}</p>}
+                        </div>
+                        <div className="text-right flex-shrink-0 text-[11px]">
+                          <div className="text-amber-600 font-semibold">开始: {String(asgn.startDate || '').replace('T', ' ').slice(0, 16)}</div>
+                          <div className="text-slate-400 mt-0.5">截止: {String(asgn.dueDate || '').replace('T', ' ').slice(0, 16)}</div>
+                        </div>
+                      </div>
+                      <button
+                        disabled
+                        className="w-full py-2.5 rounded-xl text-sm font-bold bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed opacity-80 tabular-nums"
+                      >
+                        ⏳ 尚未开始{asgn.startDate ? ` · ${formatCountdown(asgn.startDate)}` : ''}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {expiredAssignments.length > 0 && (
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => setShowExpired(prev => !prev)}
+                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-600 text-sm font-bold transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <span>⌛</span>
+                  <span>已截止</span>
+                  <span className="text-xs bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full font-semibold">
+                    {expiredAssignments.length}
+                  </span>
+                  <span className="text-xs font-normal text-slate-400">可复习查看，成绩不计入记录</span>
+                </span>
+                <span className="text-xs text-slate-400">{showExpired ? '收起 ▲' : '展开 ▼'}</span>
+              </button>
+
+              {showExpired && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+                  {expiredAssignments.map((asgn) => {
+                    const done = asgn.status === '已打卡';
+                    return (
+                      <div
+                        key={asgn.id}
+                        className="relative rounded-2xl p-5 flex flex-col gap-3 shadow-sm border border-slate-200 bg-slate-50/90 overflow-hidden"
+                      >
+                        {/* Accent stripe */}
+                        <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl bg-slate-300" />
+
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+                                {asgn.subject || '语文'}
+                              </span>
+                              <span className="text-[11px] bg-slate-500 text-white px-2 py-0.5 rounded-full font-bold">
+                                已截止
+                              </span>
+                              {done && (
+                                <span className="text-[11px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">
+                                  ✓ 曾完成
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-bold text-slate-600 text-base leading-tight">{asgn.poemTitle || '堂课作业'}</h3>
+                            {asgn.requirements && <p className="text-xs text-slate-400 mt-1 line-clamp-2">{asgn.requirements}</p>}
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-[10px] text-slate-400">截止日期</div>
+                            <div className="text-xs font-semibold text-slate-400 line-through">{asgn.dueDate}</div>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => onStartQuiz(asgn.poemTitle, asgn.questions || [], asgn.id, true)}
+                          className="w-full py-2.5 rounded-xl text-sm font-bold bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 transition-all duration-200 cursor-pointer"
+                        >
+                          📖 复习查看（不计分）
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
